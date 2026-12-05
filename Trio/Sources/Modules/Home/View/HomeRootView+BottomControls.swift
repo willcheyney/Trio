@@ -558,6 +558,8 @@ extension Home.RootView {
                                 RoundedRectangle(cornerRadius: 15)
                                     .fill(PrebolusTimerStyle.tint)
                                     .frame(width: geo.size.width * run.remainingFraction(at: context.date))
+                                    // glides across each one-second tick, so the bar moves continuously
+                                    .animation(.linear(duration: 1), value: context.date)
                             }
                     }
                     .frame(height: 6)
