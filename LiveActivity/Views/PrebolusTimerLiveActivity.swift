@@ -136,11 +136,15 @@ private struct PrebolusTimerLockScreenView: View {
                     .font(.title3)
                     .foregroundStyle(PrebolusTimerStyle.tint)
                 // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
-                // renderer, so hidden text of the same width sets its width instead.
+                // renderer, so hidden text of the same width sets its width instead. Right-aligned, so a minute
+                // digit dropping leaves its space before the countdown, not between it and "remaining".
                 Text(verbatim: context.state.minuteDigits > 1 ? "00:00" : "0:00")
                     .monospacedDigit()
                     .hidden()
-                    .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }
+                    .overlay(alignment: .trailing) {
+                        PrebolusTimerCountdownText(context: context)
+                            .multilineTextAlignment(.trailing)
+                    }
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
                 PrebolusTimerSubtitle(context: context)
                 Spacer(minLength: 0)
