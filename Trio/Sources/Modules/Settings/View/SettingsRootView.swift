@@ -283,7 +283,7 @@ extension Settings {
                     Section(
                         header: Text("Pre-bolus Timer"),
                         footer: Text(
-                            "Counts down after a bolus entered with carbs has been delivered, so you know when to eat. You get a notification when it ends. Test Timer runs a 1 minute timer without a bolus."
+                            "Counts down after a bolus entered with carbs has been delivered, so you know when to eat. You get a notification when it ends. Test Timer runs a one-minute timer without a bolus."
                         ),
                         content: {
                             Toggle("Pre-bolus Timer", isOn: $state.prebolusTimerEnabled)

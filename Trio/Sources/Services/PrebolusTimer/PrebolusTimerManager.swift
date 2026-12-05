@@ -275,7 +275,7 @@ extension Foundation.Notification.Name {
             if Date() >= current.endDate {
                 end(current, outcome: .finished)
             } else if hasLiveActivity {
-                // keeps the countdown's width right once it drops below ten minutes
+                // below ten minutes this moves the stale date to the end, so the activity can read finished
                 updateLiveActivity(for: current)
             }
         }

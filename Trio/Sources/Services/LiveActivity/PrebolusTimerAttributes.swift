@@ -4,35 +4,35 @@ import SwiftUI
 /// The pre-bolus timer's Live Activity, separate from the glucose one. Compiled into the app and the widget
 /// extension. iOS draws the countdown from the dates, so it runs while Trio is suspended.
 struct PrebolusTimerAttributes: ActivityAttributes {
+    /// iOS redraws the activity when it goes stale. The stale date is first the moment the countdown reads 9:59, so
+    /// the Lock Screen narrows it while Trio is suspended, then, once Trio has updated it, the end of the timer.
     struct ContentState: Codable, Hashable {
         let startDate: Date
         let endDate: Date
-        /// Minute digits on the countdown when Trio last updated it, so the Lock Screen can size the countdown to fit.
-        let minuteDigits: Int
+        /// Whether the countdown read 10:00 or more when Trio last updated it.
+        let hasTwoMinuteDigits: Bool
 
-        /// iOS redraws the activity when it goes stale. With two minute digits that is the moment the countdown
-        /// drops below ten minutes, so the countdown narrows on time; otherwise it is the end of the timer.
-        var staleDate: Date {
-            // one second later, so "10:00" is never drawn in the narrower space
-            minuteDigits > 1 ? endDate.addingTimeInterval(-Self.singleDigitThreshold + 1) : endDate
-        }
-
-        /// Stale with one minute digit means the timer has ended.
-        func isFinished(isStale: Bool) -> Bool {
-            isStale && minuteDigits == 1
-        }
-
-        func showsTwoMinuteDigits(isStale: Bool) -> Bool {
-            minuteDigits > 1 && !isStale
-        }
-
-        private static let singleDigitThreshold: TimeInterval = 10 * 60
+        /// Remaining time at which the countdown first reads 9:59.
+        private static let singleDigitRemaining: TimeInterval = 599
 
         init(startDate: Date, endDate: Date, at now: Date = Date()) {
             self.startDate = startDate
             self.endDate = endDate
             let remaining = min(endDate.timeIntervalSince(now), endDate.timeIntervalSince(startDate))
-            minuteDigits = remaining >= Self.singleDigitThreshold ? 2 : 1
+            hasTwoMinuteDigits = remaining > Self.singleDigitRemaining
+        }
+
+        var staleDate: Date {
+            hasTwoMinuteDigits ? endDate.addingTimeInterval(-Self.singleDigitRemaining) : endDate
+        }
+
+        func showsTwoMinuteDigits(isStale: Bool) -> Bool {
+            hasTwoMinuteDigits && !isStale
+        }
+
+        /// Stale before reaching single digits only means the countdown has narrowed.
+        func isFinished(isStale: Bool) -> Bool {
+            isStale && !hasTwoMinuteDigits
         }
     }
 

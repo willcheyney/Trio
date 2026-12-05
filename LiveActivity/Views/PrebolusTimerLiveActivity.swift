@@ -4,9 +4,8 @@ import WidgetKit
 
 /// Lock screen and Dynamic Island countdown for the pre-bolus timer.
 ///
-/// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. The activity goes stale
-/// when the countdown drops below ten minutes, which narrows it, and again at the end, when it reads "finished"
-/// until Trio ends it. Tapping opens Trio on the Home tab.
+/// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the timer ends the
+/// activity reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
 struct PrebolusTimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in

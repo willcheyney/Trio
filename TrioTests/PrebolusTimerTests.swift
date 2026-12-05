@@ -78,28 +78,37 @@ import Testing
         #expect(PrebolusTimerRules.clampedMinutes(90) == 45)
     }
 
-    @Test("Lock Screen countdown is sized for two minute digits until under ten minutes") func minuteDigits() {
-        let end = now.addingTimeInterval(15 * 60)
-        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: now).minuteDigits == 2)
-        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-600)).minuteDigits == 2)
-        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-599)).minuteDigits == 1)
-        // still delivering: the countdown holds at the full length
-        let short = now.addingTimeInterval(5 * 60)
-        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: short, at: now.addingTimeInterval(-90)).minuteDigits == 1)
+    // MARK: - Lock Screen countdown
+
+    private func liveState(minutes: Int = 15, remaining: TimeInterval) -> PrebolusTimerAttributes.ContentState {
+        let end = now.addingTimeInterval(remaining)
+        return .init(startDate: end.addingTimeInterval(TimeInterval(-minutes * 60)), endDate: end, at: now)
     }
 
-    @Test("Lock Screen narrows the countdown at 9:59 and reads finished only at the end") func staleStages() {
-        let end = now.addingTimeInterval(15 * 60)
-        let long = PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: now)
-        #expect(long.staleDate == end.addingTimeInterval(-599))
+    @Test("Countdown has room for two minute digits until it reads 9:59") func minuteDigits() {
+        #expect(liveState(remaining: 900).hasTwoMinuteDigits)
+        #expect(liveState(remaining: 600).hasTwoMinuteDigits)
+        #expect(!liveState(remaining: 599).hasTwoMinuteDigits)
+        #expect(!liveState(minutes: 5, remaining: 300).hasTwoMinuteDigits)
+    }
+
+    @Test("A countdown still delivering holds at the full length") func digitsWhileDelivering() {
+        let start = now.addingTimeInterval(90)
+        let state = PrebolusTimerAttributes.ContentState(startDate: start, endDate: start.addingTimeInterval(300), at: now)
+        #expect(!state.hasTwoMinuteDigits)
+    }
+
+    @Test("Going stale narrows a two-digit countdown, and finishes a single-digit one") func staleStages() {
+        let long = liveState(remaining: 900)
+        #expect(long.staleDate == now.addingTimeInterval(900 - 599))
         #expect(long.showsTwoMinuteDigits(isStale: false))
         #expect(!long.showsTwoMinuteDigits(isStale: true))
         #expect(!long.isFinished(isStale: true))
 
-        let late = PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-300))
-        #expect(late.staleDate == end)
-        #expect(!late.isFinished(isStale: false))
-        #expect(late.isFinished(isStale: true))
+        let short = liveState(remaining: 300)
+        #expect(short.staleDate == now.addingTimeInterval(300))
+        #expect(!short.isFinished(isStale: false))
+        #expect(short.isFinished(isStale: true))
     }
 
     // MARK: - Bolus completion while Trio is asleep
