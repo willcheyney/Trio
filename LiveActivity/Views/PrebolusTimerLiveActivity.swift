@@ -140,9 +140,13 @@ private struct PrebolusTimerLockScreenView: View {
                 Image(systemName: "timer")
                     .font(.title3)
                     .foregroundStyle(PrebolusTimerStyle.tint)
-                PrebolusTimerCountdownText(context: context)
+                // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
+                // renderer, so a hidden "00:00" sets its width instead.
+                Text(verbatim: "00:00")
+                    .monospacedDigit()
+                    .hidden()
+                    .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
-                    .fixedSize()
                 PrebolusTimerSubtitle(context: context)
                 Spacer(minLength: 0)
             }

@@ -5,12 +5,15 @@ enum PrebolusTimerSource: String, Codable {
     case treatments
     case watch
     case quickPick
+    /// The Test Timer button in Settings: no bolus, not logged.
+    case test
 
     var logLabel: String {
         switch self {
         case .treatments: return "iPhone"
         case .watch: return "Apple Watch"
         case .quickPick: return "Quick Pick"
+        case .test: return "Test"
         }
     }
 }

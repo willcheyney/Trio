@@ -14,6 +14,7 @@ extension Settings {
         @Injected() var fetchCgmManager: FetchGlucoseManager!
         @Injected() private var storage: FileStorage!
         @Injected() var overrideStorage: OverrideStorage!
+        @Injected() private var prebolusTimer: PrebolusTimerManager!
 
         @Published var units: GlucoseUnits = .mgdL
         @Published var dosingMode: DosingMode = .open
@@ -62,6 +63,10 @@ extension Settings {
             }
 
             return items
+        }
+
+        @MainActor func startPrebolusTimerTest() {
+            prebolusTimer.startTest()
         }
 
         func hideSettingsModal() {

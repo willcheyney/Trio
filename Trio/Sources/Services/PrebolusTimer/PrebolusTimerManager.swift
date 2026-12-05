@@ -110,6 +110,18 @@ extension Foundation.Notification.Name {
         )
     }
 
+    /// A one-minute timer without a bolus, to check the Live Activity and the notification. Not logged.
+    func startTest() {
+        guard run == nil else { return }
+        begin(PrebolusTimerRun(
+            startDate: Date(),
+            durationMinutes: 1,
+            bolusUnits: 0,
+            carbs: 0,
+            source: .test
+        ))
+    }
+
     /// The X on the Home tab, or the timer being switched off.
     func cancel(reason: PrebolusTimerCancelReason = .user) {
         guard let current = run else { return }
@@ -160,21 +172,24 @@ extension Foundation.Notification.Name {
         pending = nil
         guard isEnabled, run == nil, Date().timeIntervalSince(bolus.armedAt) <= Self.pendingLifetime else { return }
 
-        let newRun = PrebolusTimerRun(
+        begin(PrebolusTimerRun(
             startDate: pumpDeliveryEnd() ?? estimatedDeliveryEnd(units: bolus.units),
             durationMinutes: configuredMinutes,
             bolusUnits: bolus.units,
             carbs: bolus.carbs,
             source: bolus.source,
             deliveryConfirmed: false
-        )
+        ))
+    }
+
+    private func begin(_ newRun: PrebolusTimerRun) {
         sawDeliveryProgress = false
         run = newRun
         saveRun()
         scheduleFinishNotification(for: newRun)
         scheduleFinishTimer(for: newRun)
         updateLiveActivity(for: newRun)
-        debug(.service, "Pre-bolus timer: starts when delivery ends at \(newRun.startDate)")
+        debug(.service, "Pre-bolus timer: \(newRun.source.rawValue), counts down from \(newRun.startDate)")
     }
 
     private func bolusDidNotComplete() {
@@ -271,6 +286,7 @@ extension Foundation.Notification.Name {
 
     private func end(_ current: PrebolusTimerRun, outcome: PrebolusTimerOutcome) {
         clearRun()
+        guard current.source != .test else { return }
         queueLog(PrebolusTimerLogEntry(
             date: current.startDate,
             note: PrebolusTimerRules.logNote(for: current, outcome: outcome)
