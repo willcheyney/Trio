@@ -8,7 +8,6 @@ import Testing
 
     private func run(minutes: Int = 15) -> PrebolusTimerRun {
         PrebolusTimerRun(
-            id: UUID(),
             startDate: now,
             durationMinutes: minutes,
             bolusUnits: 4.5,

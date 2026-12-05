@@ -35,11 +35,8 @@ final class ServiceAssembly: Assembly {
             }
         }
         container.register(PrebolusTimerManager.self) { r in
-            // main-actor bound; built on the main thread even if first resolved elsewhere
-            if Thread.isMainThread {
-                return MainActor.assumeIsolated { PrebolusTimerManager(resolver: r) }
-            }
-            return DispatchQueue.main.sync { MainActor.assumeIsolated { PrebolusTimerManager(resolver: r) } }
+            // first resolved by TrioApp at launch, on the main thread
+            MainActor.assumeIsolated { PrebolusTimerManager(resolver: r) }
         }
         .inObjectScope(.container)
         container.register(IOBService.self) { r in BaseIOBService(resolver: r) }

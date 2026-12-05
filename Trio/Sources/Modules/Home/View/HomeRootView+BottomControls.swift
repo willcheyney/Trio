@@ -527,8 +527,7 @@ extension Home.RootView {
     /// The pre-bolus timer: the bolus card's chrome and bar, with the countdown set like the Time in Range banner.
     @ViewBuilder func prebolusTimerView(_ run: PrebolusTimerRun) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let remaining = run.remaining(at: context.date)
-            let clock = PrebolusTimerRules.clockString(remaining)
+            let clock = PrebolusTimerRules.clockString(run.remaining(at: context.date))
             let lengthString = String(
                 localized: "of \(run.durationMinutes) min",
                 comment: "Pre-bolus timer card: the timer length after 'remaining'"
@@ -540,7 +539,6 @@ extension Home.RootView {
                         Text(clock)
                             .font(.title2).fontWeight(.bold).fontDesign(.rounded)
                             .monospacedDigit()
-                            .foregroundStyle(.primary)
                         (
                             Text("remaining", comment: "Pre-bolus timer card").fontWeight(.semibold)
                                 + Text(" ")
@@ -552,7 +550,7 @@ extension Home.RootView {
                         .minimumScaleFactor(0.8)
                     }
 
-                    // a faint full-length track shows the whole timer, with the bolus bar shrinking along it
+                    // full-length track behind the shrinking bar
                     BolusProgressBar(progress: Decimal(run.remainingFraction(at: context.date)))
                         .background(
                             RoundedRectangle(cornerRadius: 15)
@@ -868,8 +866,7 @@ extension Home.RootView {
     @ViewBuilder func bottomControls() -> some View {
         VStack(spacing: HomeLayout.bottomZonePadding) {
             Group {
-                // a bolus takes the slot first; the pre-bolus timer (which starts when a meal bolus
-                // finishes) shows in its place until it ends, then the adjustment panel returns
+                // one slot: bolus progress, then the pre-bolus timer, then the adjustment panel
                 if let progress = state.bolusProgress {
                     bolusView(progress)
                 } else if let run = state.prebolusRun {
