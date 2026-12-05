@@ -79,6 +79,7 @@ extension Foundation.Notification.Name {
     }
 
     private var isEnabled: Bool { settingsManager.settings.prebolusTimerEnabled }
+    private var showsLiveActivity: Bool { settingsManager.settings.prebolusTimerLiveActivity }
 
     private var configuredMinutes: Int {
         PrebolusTimerRules.clampedMinutes(settingsManager.settings.prebolusTimerMinutes)
@@ -112,6 +113,17 @@ extension Foundation.Notification.Name {
         }
         armed = Armed(meal: PrebolusMealBolus(bolusUnits: bolusUnits, carbs: carbs, source: source), at: Date())
         debug(.service, "Pre-bolus timer: armed for \(bolusUnits) U with \(carbs) g via \(source.rawValue)")
+        // iOS only lets Trio start a Live Activity while it is on screen. The pump accepts the bolus a few
+        // seconds later, often after the phone is locked, so start it now, held at the full length until the
+        // bolus is expected to finish; the pump's own times then update it, which iOS allows in the background.
+        let expectedEnd = estimatedDeliveryEnd(units: bolusUnits)
+        startLiveActivity(
+            state: PrebolusTimerAttributes.ContentState(
+                startDate: expectedEnd,
+                endDate: expectedEnd.addingTimeInterval(TimeInterval(configuredMinutes * 60))
+            ),
+            durationMinutes: configuredMinutes
+        )
     }
 
     // MARK: - Bolus signals
@@ -152,7 +164,7 @@ extension Foundation.Notification.Name {
                 self.refresh()
                 // iOS only lets an app start a Live Activity in the foreground, so a timer that began while
                 // Trio was in the background (a bolus from the watch, say) gets its Live Activity now.
-                if let run = self.run { self.startLiveActivity(for: run) }
+                if let run = self.run, Date() < run.endDate { self.startLiveActivity(for: run) }
             }
             .store(in: &lifetime)
     }
@@ -180,7 +192,8 @@ extension Foundation.Notification.Name {
         saveRun()
         scheduleFinishNotification(for: newRun)
         scheduleFinishTimer(for: newRun)
-        startLiveActivity(for: newRun)
+        // moves the Live Activity started at arming onto the pump's times (or starts one, if Trio is on screen)
+        updateLiveActivity(for: newRun)
         debug(
             .service,
             "Pre-bolus timer: \(newRun.durationMinutes) min, starts when delivery ends at \(deliveryEnd)"
@@ -208,6 +221,7 @@ extension Foundation.Notification.Name {
         if armed != nil {
             debug(.service, "Pre-bolus timer: bolus \(why), no timer")
             armed = nil
+            if run == nil { endLiveActivities() }
         }
         // only a timer whose own bolus is still delivering; a correction bolus later never touches a running timer
         if let current = run, !current.deliveryConfirmed {
@@ -285,6 +299,12 @@ extension Foundation.Notification.Name {
         if let pendingMeal = armed, Date().timeIntervalSince(pendingMeal.at) > Self.armedLifetime {
             armed = nil
         }
+        // a Live Activity from a bolus the pump never took, or left over from before a relaunch
+        if run == nil, armed == nil,
+           Activity<PrebolusTimerAttributes>.activities.contains(where: { $0.activityState != .ended && $0.activityState != .dismissed })
+        {
+            endLiveActivities()
+        }
         if let current = run, Date() >= current.endDate {
             end(current, outcome: .finished)
         }
@@ -302,6 +322,24 @@ extension Foundation.Notification.Name {
             note: PrebolusTimerRules.logNote(for: current, outcome: outcome)
         ))
         debug(.service, "Pre-bolus timer: ended, \(outcome)")
+        if outcome == .finished { logNotificationDelivery() }
+    }
+
+    /// For diagnosing a missing end notification: was it delivered, is it still waiting, or is it gone?
+    private func logNotificationDelivery() {
+        let center = UNUserNotificationCenter.current()
+        let id = Self.notificationID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            center.getDeliveredNotifications { delivered in
+                center.getPendingNotificationRequests { pending in
+                    debug(
+                        .service,
+                        "Pre-bolus timer: end notification delivered: \(delivered.contains { $0.request.identifier == id }), "
+                            + "still pending: \(pending.contains { $0.identifier == id })"
+                    )
+                }
+            }
+        }
     }
 
     private func scheduleFinishTimer(for run: PrebolusTimerRun) {
@@ -330,9 +368,19 @@ extension Foundation.Notification.Name {
         let request = UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        let fireDate = run.endDate
         center.add(request) { error in
             if let error {
                 warning(.service, "Pre-bolus timer: notification not scheduled: \(error.localizedDescription)")
+                return
+            }
+            center.getNotificationSettings { settings in
+                debug(
+                    .service,
+                    "Pre-bolus timer: notification set for \(fireDate); authorization \(settings.authorizationStatus.rawValue), "
+                        + "alerts \(settings.alertSetting.rawValue), lock screen \(settings.lockScreenSetting.rawValue), "
+                        + "sound \(settings.soundSetting.rawValue)"
+                )
             }
         }
     }
@@ -340,12 +388,18 @@ extension Foundation.Notification.Name {
     // MARK: - Live Activity
 
     private func startLiveActivity(for run: PrebolusTimerRun) {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, Date() < run.endDate else { return }
+        startLiveActivity(
+            state: PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate),
+            durationMinutes: run.durationMinutes
+        )
+    }
+
+    private func startLiveActivity(state: PrebolusTimerAttributes.ContentState, durationMinutes: Int) {
+        guard showsLiveActivity, ActivityAuthorizationInfo().areActivitiesEnabled, Date() < state.endDate else { return }
         guard UIApplication.shared.applicationState == .active else {
             debug(.service, "Pre-bolus timer: in the background, Live Activity waits for Trio to open")
             return
         }
-        let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
         let existing = Activity<PrebolusTimerAttributes>.activities
         if existing.contains(where: { $0.content.state == state && $0.activityState == .active }) { return }
         for activity in existing {
@@ -353,8 +407,8 @@ extension Foundation.Notification.Name {
         }
         do {
             _ = try Activity.request(
-                attributes: PrebolusTimerAttributes(durationMinutes: run.durationMinutes),
-                content: ActivityContent(state: state, staleDate: run.endDate),
+                attributes: PrebolusTimerAttributes(durationMinutes: durationMinutes),
+                content: ActivityContent(state: state, staleDate: state.endDate),
                 pushType: nil
             )
         } catch {
@@ -364,6 +418,10 @@ extension Foundation.Notification.Name {
 
     /// Moves the Live Activity's countdown to the timer's current dates. Allowed from the background.
     private func updateLiveActivity(for run: PrebolusTimerRun) {
+        guard showsLiveActivity else {
+            endLiveActivities()
+            return
+        }
         let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
         let activities = Activity<PrebolusTimerAttributes>.activities
         guard !activities.isEmpty else {
@@ -385,7 +443,15 @@ extension Foundation.Notification.Name {
 
     nonisolated func settingsDidChange(_ settings: TrioSettings) {
         Task { @MainActor in
-            guard !settings.prebolusTimerEnabled else { return }
+            guard !settings.prebolusTimerEnabled else {
+                // the Live Activity switch (Notifications > Live Activity), separate from Trio's glucose one
+                if !settings.prebolusTimerLiveActivity {
+                    self.endLiveActivities()
+                } else if let run = self.run, Date() < run.endDate {
+                    self.startLiveActivity(for: run)
+                }
+                return
+            }
             self.armed = nil
             if let current = self.run, !current.deliveryConfirmed {
                 self.withdraw()

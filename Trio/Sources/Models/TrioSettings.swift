@@ -76,6 +76,8 @@ struct TrioSettings: JSON, Equatable, Encodable {
     /// Count down after a meal bolus (a bolus entered with carbs) finishes, to time pre-bolusing.
     var prebolusTimerEnabled: Bool = true
     var prebolusTimerMinutes: Int = 15
+    /// Show the running timer on the Lock Screen and in the Dynamic Island. Separate from `useLiveActivity`.
+    var prebolusTimerLiveActivity: Bool = true
 
     /// Selected Garmin watchface (Trio or SwissAlpine)
     var garminWatchface: GarminWatchface = .trio
@@ -374,6 +376,10 @@ extension TrioSettings: Decodable {
 
         if let prebolusTimerMinutes = try? container.decode(Int.self, forKey: .prebolusTimerMinutes) {
             settings.prebolusTimerMinutes = prebolusTimerMinutes
+        }
+
+        if let prebolusTimerLiveActivity = try? container.decode(Bool.self, forKey: .prebolusTimerLiveActivity) {
+            settings.prebolusTimerLiveActivity = prebolusTimerLiveActivity
         }
 
         if let garminWatchface = try? container.decode(GarminWatchface.self, forKey: .garminWatchface) {

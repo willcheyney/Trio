@@ -146,5 +146,6 @@ import Testing
         let settings = try JSONDecoder().decode(TrioSettings.self, from: Data("{}".utf8))
         #expect(settings.prebolusTimerEnabled)
         #expect(settings.prebolusTimerMinutes == 15)
+        #expect(settings.prebolusTimerLiveActivity)
     }
 }
