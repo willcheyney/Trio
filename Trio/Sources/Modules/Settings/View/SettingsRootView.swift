@@ -280,24 +280,6 @@ extension Settings {
                     )
                     .listRowBackground(Color.chart)
 
-                    Section(
-                        header: Text("Pre-bolus Timer"),
-                        footer: Text(
-                            "Counts down after a bolus entered with carbs has been delivered, so you know when to eat. You get a notification when it ends. Test Timer runs a one-minute timer without a bolus."
-                        ),
-                        content: {
-                            Toggle("Pre-bolus Timer", isOn: $state.prebolusTimerEnabled)
-                            if state.prebolusTimerEnabled {
-                                Picker("Timer Length", selection: $state.prebolusTimerMinutes) {
-                                    ForEach(Array(PrebolusTimerRules.minutesRange), id: \.self) { minutes in
-                                        Text("\(minutes) min").tag(minutes)
-                                    }
-                                }
-                                Button("Test Timer") { state.startPrebolusTimerTest() }
-                            }
-                        }
-                    )
-                    .listRowBackground(Color.chart)
 
                     Section(
                         header: Text("Support & Community"),

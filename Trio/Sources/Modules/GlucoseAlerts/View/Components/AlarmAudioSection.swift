@@ -3,7 +3,10 @@ import SwiftUI
 
 struct AlarmAudioSection: View {
     @Binding var playsSound: Bool
+    /// A file from `AlarmSoundCatalog`, or empty for the iOS default sound when `offersSystemDefault`.
     @Binding var soundFilename: String
+    /// Offers the iOS default notification sound above Trio's tones. Only notifications can play it.
+    var offersSystemDefault = false
 
     @State private var showTonePicker = false
 
@@ -18,7 +21,7 @@ struct AlarmAudioSection: View {
                     HStack {
                         Text("Tone")
                         Spacer()
-                        Text(AlarmSoundCatalog.displayName(for: soundFilename))
+                        Text(toneName(soundFilename))
                             .foregroundColor(.secondary)
                         Image(systemName: "chevron.right")
                             .foregroundColor(.secondary)
@@ -27,7 +30,10 @@ struct AlarmAudioSection: View {
                 }
                 .buttonStyle(.plain)
                 .sheet(isPresented: $showTonePicker) {
-                    TonePickerSheet(selected: $soundFilename)
+                    TonePickerSheet(
+                        filenames: (offersSystemDefault ? [""] : []) + AlarmSoundCatalog.allFilenames,
+                        selected: $soundFilename
+                    )
                 }
             }
         }
@@ -35,7 +41,14 @@ struct AlarmAudioSection: View {
     }
 }
 
+private func toneName(_ filename: String) -> String {
+    filename.isEmpty
+        ? String(localized: "iOS Default", comment: "Alert tone: the iOS default notification sound")
+        : AlarmSoundCatalog.displayName(for: filename)
+}
+
 private struct TonePickerSheet: View {
+    let filenames: [String]
     @Binding var selected: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -46,7 +59,7 @@ private struct TonePickerSheet: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(AlarmSoundCatalog.allFilenames, id: \.self) { filename in
+                    ForEach(filenames, id: \.self) { filename in
                         TonePickerRow(
                             filename: filename,
                             selected: $selected,
@@ -89,7 +102,7 @@ private struct TonePickerRow: View {
                     .foregroundColor(Color.tabBar)
                     .frame(width: 20)
 
-                Text(AlarmSoundCatalog.displayName(for: filename))
+                Text(toneName(filename))
                     .foregroundColor(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -99,6 +112,7 @@ private struct TonePickerRow: View {
 
             Spacer()
 
+            // the iOS default sound can't be played outside a notification
             Button {
                 previewer.toggle(filename: filename)
             } label: {
@@ -107,6 +121,9 @@ private struct TonePickerRow: View {
                     .foregroundColor(Color.tabBar)
             }
             .buttonStyle(.plain)
+            .opacity(filename.isEmpty ? 0 : 1)
+            .disabled(filename.isEmpty)
+            .accessibilityHidden(filename.isEmpty)
             .accessibilityLabel(Text(
                 isPlaying
                     ? String(localized: "Stop preview", comment: "Accessibility: stop tone preview")

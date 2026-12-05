@@ -23,6 +23,9 @@ extension Settings {
         @Published var setupTidepool = false
         @Published var prebolusTimerEnabled = true
         @Published var prebolusTimerMinutes = PrebolusTimerRules.defaultMinutes
+        @Published var prebolusTimerLiveActivity = true
+        @Published var prebolusTimerPlaysSound = true
+        @Published var prebolusTimerSound = ""
 
         private(set) var buildNumber = ""
         private(set) var versionNumber = ""
@@ -38,6 +41,9 @@ extension Settings {
             subscribeSetting(\.prebolusTimerMinutes, on: $prebolusTimerMinutes) {
                 prebolusTimerMinutes = PrebolusTimerRules.clampedMinutes($0)
             }
+            subscribeSetting(\.prebolusTimerLiveActivity, on: $prebolusTimerLiveActivity) { prebolusTimerLiveActivity = $0 }
+            subscribeSetting(\.prebolusTimerPlaysSound, on: $prebolusTimerPlaysSound) { prebolusTimerPlaysSound = $0 }
+            subscribeSetting(\.prebolusTimerSound, on: $prebolusTimerSound) { prebolusTimerSound = $0 }
             broadcaster.register(SettingsObserver.self, observer: self)
 
             buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"

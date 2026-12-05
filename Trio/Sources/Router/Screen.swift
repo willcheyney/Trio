@@ -38,6 +38,7 @@ enum Screen: Identifiable, Hashable {
     case algorithmSettings
     case featureSettings
     case notificationSettings
+    case prebolusTimerSettings
     case liveActivitySettings
     case liveActivityBottomRowSettings
     case calendarEventSettings
@@ -145,6 +146,8 @@ extension Screen {
             FeatureSettingsView(resolver: resolver, state: Settings.StateModel())
         case .notificationSettings:
             NotificationsView(resolver: resolver, state: Settings.StateModel())
+        case .prebolusTimerSettings:
+            PrebolusTimerSettingsView(resolver: resolver, state: Settings.StateModel())
         case .liveActivitySettings:
             LiveActivitySettings.RootView(resolver: resolver)
         case .liveActivityBottomRowSettings:

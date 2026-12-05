@@ -59,6 +59,10 @@ enum SettingItems {
             view: .notificationSettings
         ),
         SettingItem(
+            title: String(localized: "Pre-bolus Timer", comment: "Pre-bolus Timer menu item in the Settings main view."),
+            view: .prebolusTimerSettings
+        ),
+        SettingItem(
             title: String(localized: "Services", comment: "Services menu item in the Settings main view."),
             view: .serviceSettings
         )

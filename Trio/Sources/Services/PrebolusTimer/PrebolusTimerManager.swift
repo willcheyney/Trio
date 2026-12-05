@@ -325,7 +325,7 @@ extension Foundation.Notification.Name {
             localized: "Your \(run.durationMinutes) min pre-bolus timer is up.",
             comment: "Pre-bolus timer notification body; the placeholder is the timer length in minutes"
         )
-        content.sound = .default
+        content.sound = finishSound
         content.userInfo = ["prebolusTimer": true]
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(run.endDate.timeIntervalSinceNow, 1), repeats: false)
@@ -336,6 +336,12 @@ extension Foundation.Notification.Name {
                 warning(.service, "Pre-bolus timer: notification not scheduled: \(error.localizedDescription)")
             }
         }
+    }
+
+    private var finishSound: UNNotificationSound? {
+        let settings = settingsManager.settings
+        guard settings.prebolusTimerPlaysSound else { return nil }
+        return settings.prebolusTimerSound.isEmpty ? .default : UNNotificationSound(named: .init(settings.prebolusTimerSound))
     }
 
     private func removeFinishNotification() {
@@ -402,11 +408,10 @@ extension Foundation.Notification.Name {
     nonisolated func settingsDidChange(_ settings: TrioSettings) {
         Task { @MainActor [self] in
             if settings.prebolusTimerEnabled {
-                if !settings.prebolusTimerLiveActivity {
-                    endLiveActivities()
-                } else if let run {
-                    startLiveActivity(for: run)
-                }
+                guard let run else { return }
+                // the running timer picks up a new sound or Live Activity choice
+                scheduleFinishNotification(for: run)
+                updateLiveActivity(for: run)
                 return
             }
             pending = nil

@@ -78,6 +78,9 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var prebolusTimerMinutes: Int = 15
     /// Show the running timer on the Lock Screen and in the Dynamic Island. Separate from `useLiveActivity`.
     var prebolusTimerLiveActivity: Bool = true
+    var prebolusTimerPlaysSound: Bool = true
+    /// A file from `AlarmSoundCatalog`, or empty for the iOS default sound.
+    var prebolusTimerSound: String = ""
 
     /// Selected Garmin watchface (Trio or SwissAlpine)
     var garminWatchface: GarminWatchface = .trio
@@ -380,6 +383,14 @@ extension TrioSettings: Decodable {
 
         if let prebolusTimerLiveActivity = try? container.decode(Bool.self, forKey: .prebolusTimerLiveActivity) {
             settings.prebolusTimerLiveActivity = prebolusTimerLiveActivity
+        }
+
+        if let prebolusTimerPlaysSound = try? container.decode(Bool.self, forKey: .prebolusTimerPlaysSound) {
+            settings.prebolusTimerPlaysSound = prebolusTimerPlaysSound
+        }
+
+        if let prebolusTimerSound = try? container.decode(String.self, forKey: .prebolusTimerSound) {
+            settings.prebolusTimerSound = prebolusTimerSound
         }
 
         if let garminWatchface = try? container.decode(GarminWatchface.self, forKey: .garminWatchface) {

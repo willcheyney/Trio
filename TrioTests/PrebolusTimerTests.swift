@@ -190,5 +190,7 @@ import Testing
         #expect(settings.prebolusTimerEnabled)
         #expect(settings.prebolusTimerMinutes == 15)
         #expect(settings.prebolusTimerLiveActivity)
+        #expect(settings.prebolusTimerPlaysSound)
+        #expect(settings.prebolusTimerSound.isEmpty)
     }
 }

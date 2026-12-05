@@ -236,17 +236,6 @@ extension LiveActivitySettings {
                             }.padding(.bottom)
                         }.listRowBackground(Color.chart)
                     }
-
-                    // the pre-bolus timer's own Live Activity, switched separately from the glucose one above
-                    Section(
-                        header: Text("Pre-bolus Timer"),
-                        footer: Text(
-                            "Shows the pre-bolus timer countdown on the Lock Screen and in the Dynamic Island, whether or not the Live Activity above is on."
-                        )
-                    ) {
-                        Toggle("Pre-bolus Timer", isOn: $state.prebolusTimerLiveActivity)
-                    }
-                    .listRowBackground(Color.chart)
                 }
             }
             .listSectionSpacing(sectionSpacing)
