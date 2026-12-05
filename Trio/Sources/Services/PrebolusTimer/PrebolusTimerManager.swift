@@ -22,7 +22,10 @@ extension Foundation.Notification.Name {
 /// - Only a manual pump bolus with carbs in the same entry, from the Treatments screen, a Quick Pick or the
 ///   Apple Watch. No timer for corrections, SMBs, carbs on their own, logged (external) insulin, Shortcuts
 ///   or Nightscout remote commands, or carbs dated in the past.
-/// - The timer starts when the bolus finishes. A cancelled or failed bolus starts nothing.
+/// - The timer starts when the bolus finishes, even if Trio is asleep in the background then (the user boluses
+///   and locks the phone). So as soon as the pump accepts the bolus, the countdown is handed to iOS (the
+///   notification and the Live Activity), set to begin at the pump's own delivery end time. A cancelled or
+///   failed bolus withdraws it before it begins.
 /// - A meal bolus while a timer is running doesn't restart it.
 /// - It ends when it reaches zero (one standard notification) or is cancelled in the app.
 /// - Each timer is logged to Nightscout as a note dated when it started.
@@ -40,14 +43,15 @@ extension Foundation.Notification.Name {
         set { runSubject.send(newValue) }
     }
 
-    private enum Pending {
-        /// Armed just before `enactBolus`; waits for the pump to accept it.
-        case armed(PrebolusMealBolus, at: Date)
-        /// The pump accepted it; waits for delivery to finish.
-        case delivering(PrebolusMealBolus, since: Date, sawProgress: Bool)
+    /// Armed just before `enactBolus`; waits for the pump to accept it.
+    private struct Armed {
+        let meal: PrebolusMealBolus
+        let at: Date
     }
 
-    private var pending: Pending?
+    private var armed: Armed?
+    /// While a timer's bolus is still delivering: whether a progress report below 100 % has been seen.
+    private var sawDeliveryProgress = false
     private var finishTimer: Timer?
     private var lifetime = Set<AnyCancellable>()
     private let defaults: UserDefaults
@@ -106,7 +110,7 @@ extension Foundation.Notification.Name {
             debug(.service, "Pre-bolus timer: already running, meal bolus doesn't restart it")
             return
         }
-        pending = .armed(PrebolusMealBolus(bolusUnits: bolusUnits, carbs: carbs, source: source), at: Date())
+        armed = Armed(meal: PrebolusMealBolus(bolusUnits: bolusUnits, carbs: carbs, source: source), at: Date())
         debug(.service, "Pre-bolus timer: armed for \(bolusUnits) U with \(carbs) g via \(source.rawValue)")
     }
 
@@ -124,9 +128,8 @@ extension Foundation.Notification.Name {
             .merge(with: center.publisher(for: .trioBolusCancelRequested))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] note in
-                guard let self, self.pending != nil else { return }
-                debug(.service, "Pre-bolus timer: bolus \(note.name == .trioManualBolusFailed ? "failed" : "cancelled"), no timer")
-                self.pending = nil
+                let why = note.name == .trioManualBolusFailed ? "failed" : "cancelled"
+                self?.mealBolusDidNotComplete(why)
             }
             .store(in: &lifetime)
 
@@ -154,53 +157,120 @@ extension Foundation.Notification.Name {
             .store(in: &lifetime)
     }
 
+    /// The pump accepted the meal bolus. Hand the countdown to iOS now, while Trio is certainly awake, set to
+    /// begin when the pump says delivery will end. If Trio is then suspended, iOS still starts the countdown
+    /// on time and posts the notification on time.
     private func manualBolusEnacted() {
-        guard case let .armed(meal, armedAt) = pending else { return }
-        guard Date().timeIntervalSince(armedAt) <= Self.armedLifetime else {
-            pending = nil
-            return
-        }
-        pending = .delivering(meal, since: Date(), sawProgress: false)
-    }
+        guard let pendingMeal = armed else { return }
+        armed = nil
+        guard Date().timeIntervalSince(pendingMeal.at) <= Self.armedLifetime, isEnabled, run == nil else { return }
 
-    private func bolusProgressChanged(_ progress: Decimal?) {
-        guard case let .delivering(meal, since, sawProgress) = pending else { return }
-
-        if let progress {
-            if progress >= Self.completeFraction {
-                pending = nil
-                start(meal)
-            } else if !sawProgress {
-                pending = .delivering(meal, since: since, sawProgress: true)
-            }
-            return
-        }
-
-        // The reporter went away before delivery completed: interrupted, so no timer.
-        if sawProgress {
-            debug(.service, "Pre-bolus timer: bolus ended before completing, no timer")
-            pending = nil
-        }
-    }
-
-    // MARK: - Running
-
-    private func start(_ meal: PrebolusMealBolus) {
-        guard isEnabled, run == nil else { return }
+        let deliveryEnd = pumpDeliveryEnd() ?? estimatedDeliveryEnd(units: pendingMeal.meal.bolusUnits)
         let newRun = PrebolusTimerRun(
             id: UUID(),
-            startDate: Date(),
+            startDate: deliveryEnd,
             durationMinutes: configuredMinutes,
-            bolusUnits: meal.bolusUnits,
-            carbs: meal.carbs,
-            source: meal.source
+            bolusUnits: pendingMeal.meal.bolusUnits,
+            carbs: pendingMeal.meal.carbs,
+            source: pendingMeal.meal.source,
+            deliveryConfirmed: false
         )
+        sawDeliveryProgress = false
         run = newRun
         saveRun()
         scheduleFinishNotification(for: newRun)
         scheduleFinishTimer(for: newRun)
         startLiveActivity(for: newRun)
-        debug(.service, "Pre-bolus timer: started \(newRun.durationMinutes) min")
+        debug(
+            .service,
+            "Pre-bolus timer: \(newRun.durationMinutes) min, starts when delivery ends at \(deliveryEnd)"
+        )
+    }
+
+    /// When the pump says the bolus in progress will finish. Omnipod's progress bar is computed from this same
+    /// date, so it is exactly when the progress bar reaches 100 %.
+    private func pumpDeliveryEnd() -> Date? {
+        guard let status = apsManager.pumpManager?.status,
+              case let .inProgress(dose) = status.bolusState
+        else { return nil }
+        return dose.endDate
+    }
+
+    private func estimatedDeliveryEnd(units: Decimal) -> Date {
+        let seconds = apsManager.pumpManager?
+            .estimatedDuration(toBolus: NSDecimalNumber(decimal: units).doubleValue)
+            // Omnipod's rate, 1.5 U a minute, if no pump answers
+            ?? NSDecimalNumber(decimal: units).doubleValue * 40
+        return Date().addingTimeInterval(seconds)
+    }
+
+    private func mealBolusDidNotComplete(_ why: String) {
+        if armed != nil {
+            debug(.service, "Pre-bolus timer: bolus \(why), no timer")
+            armed = nil
+        }
+        // only a timer whose own bolus is still delivering; a correction bolus later never touches a running timer
+        if let current = run, !current.deliveryConfirmed {
+            debug(.service, "Pre-bolus timer: bolus \(why) before it finished, timer withdrawn")
+            withdraw()
+        }
+    }
+
+    private func bolusProgressChanged(_ progress: Decimal?) {
+        guard let current = run, !current.deliveryConfirmed else { return }
+
+        guard let progress else {
+            // The reporter went away before reaching 100 %: delivery was interrupted, so no timer.
+            if sawDeliveryProgress {
+                debug(.service, "Pre-bolus timer: bolus ended before completing, timer withdrawn")
+                withdraw()
+            }
+            return
+        }
+
+        if progress >= Self.completeFraction {
+            let end = PrebolusTimerRules.deliveryEnd(expected: current.startDate, observedCompleteAt: Date())
+            confirmDelivery(endedAt: end)
+            return
+        }
+
+        sawDeliveryProgress = true
+        // keep following the pump's own end time while it delivers
+        if let pumpEnd = pumpDeliveryEnd(), abs(pumpEnd.timeIntervalSince(current.startDate)) >= 1 {
+            reschedule(startDate: pumpEnd)
+        }
+    }
+
+    private func confirmDelivery(endedAt end: Date) {
+        guard var current = run else { return }
+        current.deliveryConfirmed = true
+        run = current
+        saveRun()
+        if abs(end.timeIntervalSince(current.startDate)) >= 1 {
+            reschedule(startDate: end)
+        }
+        debug(.service, "Pre-bolus timer: bolus delivered, counting down from \(end)")
+    }
+
+    private func reschedule(startDate: Date) {
+        guard var current = run else { return }
+        current.startDate = startDate
+        run = current
+        saveRun()
+        scheduleFinishNotification(for: current)
+        scheduleFinishTimer(for: current)
+        updateLiveActivity(for: current)
+    }
+
+    /// A timer whose bolus never completed: removed without a log entry, since no timer really ran.
+    private func withdraw() {
+        run = nil
+        saveRun()
+        sawDeliveryProgress = false
+        finishTimer?.invalidate()
+        finishTimer = nil
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        endLiveActivities()
     }
 
     /// The X on the Home tab, or the setting being switched off.
@@ -212,8 +282,8 @@ extension Foundation.Notification.Name {
 
     /// Finishes the timer if it is due. Safe to call at any time.
     func refresh() {
-        if case let .armed(_, armedAt) = pending, Date().timeIntervalSince(armedAt) > Self.armedLifetime {
-            pending = nil
+        if let pendingMeal = armed, Date().timeIntervalSince(pendingMeal.at) > Self.armedLifetime {
+            armed = nil
         }
         if let current = run, Date() >= current.endDate {
             end(current, outcome: .finished)
@@ -292,6 +362,19 @@ extension Foundation.Notification.Name {
         }
     }
 
+    /// Moves the Live Activity's countdown to the timer's current dates. Allowed from the background.
+    private func updateLiveActivity(for run: PrebolusTimerRun) {
+        let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
+        let activities = Activity<PrebolusTimerAttributes>.activities
+        guard !activities.isEmpty else {
+            startLiveActivity(for: run)
+            return
+        }
+        for activity in activities {
+            Task { await activity.update(ActivityContent(state: state, staleDate: run.endDate)) }
+        }
+    }
+
     private func endLiveActivities() {
         for activity in Activity<PrebolusTimerAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -303,8 +386,12 @@ extension Foundation.Notification.Name {
     nonisolated func settingsDidChange(_ settings: TrioSettings) {
         Task { @MainActor in
             guard !settings.prebolusTimerEnabled else { return }
-            self.pending = nil
-            self.cancel(reason: .turnedOff)
+            self.armed = nil
+            if let current = self.run, !current.deliveryConfirmed {
+                self.withdraw()
+            } else {
+                self.cancel(reason: .turnedOff)
+            }
         }
     }
 

@@ -25,12 +25,16 @@ struct PrebolusMealBolus: Equatable {
 /// A running pre-bolus timer. Persisted so it survives Trio being closed or relaunched.
 struct PrebolusTimerRun: Codable, Equatable {
     let id: UUID
-    /// When the meal bolus finished delivering.
-    let startDate: Date
+    /// When the meal bolus finished delivering. Set from the pump's expected end as soon as it accepts the
+    /// bolus, and corrected if delivery is seen to end at another time. The countdown holds at the full length
+    /// until then.
+    var startDate: Date
     let durationMinutes: Int
     let bolusUnits: Decimal
     let carbs: Decimal
     let source: PrebolusTimerSource
+    /// False while the bolus is still delivering: a cancel, failure or interruption then withdraws the timer.
+    var deliveryConfirmed: Bool = true
 
     var duration: TimeInterval { TimeInterval(durationMinutes * 60) }
     var endDate: Date { startDate.addingTimeInterval(duration) }
@@ -73,6 +77,16 @@ enum PrebolusTimerRules {
     static func isMealBolus(bolusUnits: Decimal, carbs: Decimal, carbDate: Date, referenceDate: Date) -> Bool {
         guard bolusUnits > 0, carbs > 0 else { return false }
         return carbDate >= referenceDate.addingTimeInterval(-backdateTolerance)
+    }
+
+    /// How long after the pump's expected end Trio can notice completion and still use its own clock.
+    static let completionTolerance: TimeInterval = 30
+
+    /// When the bolus finished. Trio notices completion from its progress reports, which pause while iOS keeps
+    /// Trio asleep (the phone locked after bolusing). Noticed later than the tolerance, the pump's own end time
+    /// is the true one; noticed in time, or earlier than expected, the moment it was seen is.
+    static func deliveryEnd(expected: Date, observedCompleteAt observed: Date) -> Date {
+        observed.timeIntervalSince(expected) > completionTolerance ? expected : observed
     }
 
     static func clampedMinutes(_ minutes: Int) -> Int {

@@ -79,6 +79,29 @@ import Testing
         #expect(PrebolusTimerRules.clampedMinutes(90) == 45)
     }
 
+    // MARK: - Bolus completion while Trio is asleep
+
+    @Test("Completion noticed late (phone locked) counts from the pump's end time") func lateCompletion() {
+        let expected = now
+        let noticed = now.addingTimeInterval(4 * 60)
+        #expect(PrebolusTimerRules.deliveryEnd(expected: expected, observedCompleteAt: noticed) == expected)
+    }
+
+    @Test("Completion noticed on time counts from when it was seen") func promptCompletion() {
+        let noticed = now.addingTimeInterval(2)
+        #expect(PrebolusTimerRules.deliveryEnd(expected: now, observedCompleteAt: noticed) == noticed)
+        let early = now.addingTimeInterval(-5)
+        #expect(PrebolusTimerRules.deliveryEnd(expected: now, observedCompleteAt: early) == early)
+    }
+
+    @Test("Before the bolus finishes the countdown holds at the full length") func holdsUntilDelivered() {
+        var r = run()
+        r.startDate = now.addingTimeInterval(90) // pump still delivering for 90 s
+        #expect(PrebolusTimerRules.clockString(r.remaining(at: now)) == "15:00")
+        #expect(r.remainingFraction(at: now) == 1)
+        #expect(PrebolusTimerRules.clockString(r.remaining(at: now.addingTimeInterval(90 + 60))) == "14:00")
+    }
+
     // MARK: - Nightscout log
 
     @Test("Finished timer log") func finishedLog() {
