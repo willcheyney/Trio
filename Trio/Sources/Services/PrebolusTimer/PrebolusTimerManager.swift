@@ -366,7 +366,7 @@ extension Foundation.Notification.Name {
         do {
             _ = try Activity.request(
                 attributes: PrebolusTimerAttributes(durationMinutes: durationMinutes),
-                content: ActivityContent(state: state, staleDate: state.endDate)
+                content: ActivityContent(state: state, staleDate: state.staleDate)
             )
         } catch {
             warning(.service, "Pre-bolus timer: Live Activity not started: \(error.localizedDescription)")
@@ -385,7 +385,7 @@ extension Foundation.Notification.Name {
             return
         }
         let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
-        let content = ActivityContent(state: state, staleDate: run.endDate)
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
         for activity in activities where activity.content.state != state {
             Task { await activity.update(content) }
         }

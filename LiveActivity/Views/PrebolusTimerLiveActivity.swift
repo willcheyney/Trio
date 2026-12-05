@@ -4,8 +4,9 @@ import WidgetKit
 
 /// Lock screen and Dynamic Island countdown for the pre-bolus timer.
 ///
-/// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the end date
-/// passes the activity is stale and reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
+/// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. The activity goes stale
+/// when the countdown drops below ten minutes, which narrows it, and again at the end, when it reads "finished"
+/// until Trio ends it. Tapping opens Trio on the Home tab.
 struct PrebolusTimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in
@@ -46,7 +47,7 @@ struct PrebolusTimerLiveActivity: Widget {
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 52)
             } minimal: {
-                if context.isStale {
+                if context.isFinished {
                     Image(systemName: "checkmark")
                         .foregroundStyle(PrebolusTimerStyle.tint)
                 } else {
@@ -69,12 +70,16 @@ struct PrebolusTimerLiveActivity: Widget {
     }
 }
 
+private extension ActivityViewContext where Attributes == PrebolusTimerAttributes {
+    var isFinished: Bool { state.isFinished(isStale: isStale) }
+}
+
 /// "14:55", counting down; "0:00" once finished.
 private struct PrebolusTimerCountdownText: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
 
     var body: some View {
-        if context.isStale {
+        if context.isFinished {
             Text("0:00")
                 .monospacedDigit()
         } else {
@@ -90,7 +95,7 @@ private struct PrebolusTimerSubtitle: View {
 
     var body: some View {
         Group {
-            if context.isStale {
+            if context.isFinished {
                 Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
                     .fontWeight(.semibold)
             } else {
@@ -122,7 +127,7 @@ private struct PrebolusTimerBar: View {
         )
         .progressViewStyle(.linear)
         .tint(PrebolusTimerStyle.tint)
-        .opacity(context.isStale ? 0 : 1)
+        .opacity(context.isFinished ? 0 : 1)
     }
 }
 
@@ -136,15 +141,11 @@ private struct PrebolusTimerLockScreenView: View {
                     .font(.title3)
                     .foregroundStyle(PrebolusTimerStyle.tint)
                 // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
-                // renderer, so hidden text of the same width sets its width instead. Right-aligned, so a minute
-                // digit dropping leaves its space before the countdown, not between it and "remaining".
-                Text(verbatim: context.state.minuteDigits > 1 ? "00:00" : "0:00")
+                // renderer, so hidden text of the same width sets its width instead.
+                Text(verbatim: context.state.showsTwoMinuteDigits(isStale: context.isStale) ? "00:00" : "0:00")
                     .monospacedDigit()
                     .hidden()
-                    .overlay(alignment: .trailing) {
-                        PrebolusTimerCountdownText(context: context)
-                            .multilineTextAlignment(.trailing)
-                    }
+                    .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
                 PrebolusTimerSubtitle(context: context)
                 Spacer(minLength: 0)

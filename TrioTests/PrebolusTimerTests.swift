@@ -88,6 +88,20 @@ import Testing
         #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: short, at: now.addingTimeInterval(-90)).minuteDigits == 1)
     }
 
+    @Test("Lock Screen narrows the countdown at 9:59 and reads finished only at the end") func staleStages() {
+        let end = now.addingTimeInterval(15 * 60)
+        let long = PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: now)
+        #expect(long.staleDate == end.addingTimeInterval(-599))
+        #expect(long.showsTwoMinuteDigits(isStale: false))
+        #expect(!long.showsTwoMinuteDigits(isStale: true))
+        #expect(!long.isFinished(isStale: true))
+
+        let late = PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-300))
+        #expect(late.staleDate == end)
+        #expect(!late.isFinished(isStale: false))
+        #expect(late.isFinished(isStale: true))
+    }
+
     // MARK: - Bolus completion while Trio is asleep
 
     @Test("Completion noticed late (phone locked) counts from the pump's end time") func lateCompletion() {
