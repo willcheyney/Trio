@@ -234,8 +234,12 @@ extension Foundation.Notification.Name {
         guard let current = run, !current.deliveryConfirmed else { return }
 
         guard let progress else {
-            // The reporter went away before reaching 100 %: delivery was interrupted, so no timer.
-            if sawDeliveryProgress {
+            // The reporter went away. At or after the pump's end time the bolus finished (Omnipod says "no bolus"
+            // once the end passes, often before the ticker reports 100 %); well before it, delivery was interrupted.
+            let now = Date()
+            if PrebolusTimerRules.progressStoppedMeansDelivered(expectedEnd: current.startDate, at: now) {
+                confirmDelivery(endedAt: PrebolusTimerRules.deliveryEnd(expected: current.startDate, observedCompleteAt: now))
+            } else if sawDeliveryProgress {
                 debug(.service, "Pre-bolus timer: bolus ended before completing, timer withdrawn")
                 withdraw()
             }

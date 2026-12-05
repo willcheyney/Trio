@@ -102,6 +102,17 @@ import Testing
         #expect(PrebolusTimerRules.clockString(r.remaining(at: now.addingTimeInterval(90 + 60))) == "14:00")
     }
 
+    @Test("Progress stopping at the pump's end time means delivered, not interrupted") func progressStopsAtEnd() {
+        // Omnipod reports "no bolus" as soon as the end time passes, often before its progress ticker reports 100 %
+        #expect(PrebolusTimerRules.progressStoppedMeansDelivered(expectedEnd: now, at: now.addingTimeInterval(4)))
+        #expect(PrebolusTimerRules.progressStoppedMeansDelivered(expectedEnd: now, at: now.addingTimeInterval(600)))
+        #expect(PrebolusTimerRules.progressStoppedMeansDelivered(expectedEnd: now, at: now.addingTimeInterval(-3)))
+    }
+
+    @Test("Progress stopping well before the end means the bolus was interrupted") func progressStopsEarly() {
+        #expect(!PrebolusTimerRules.progressStoppedMeansDelivered(expectedEnd: now, at: now.addingTimeInterval(-30)))
+    }
+
     // MARK: - Nightscout log
 
     @Test("Finished timer log") func finishedLog() {

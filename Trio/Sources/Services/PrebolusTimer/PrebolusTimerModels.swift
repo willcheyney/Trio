@@ -89,6 +89,16 @@ enum PrebolusTimerRules {
         observed.timeIntervalSince(expected) > completionTolerance ? expected : observed
     }
 
+    /// How long before the pump's expected end its progress can stop and still be a finished bolus.
+    static let earlyStopTolerance: TimeInterval = 5
+
+    /// Whether a bolus whose progress reports stopped had finished. Omnipod reports "no bolus" as soon as the end
+    /// time passes, and with the phone locked that often reaches Trio before the progress ticker's 100 %, so a stop
+    /// at or after the end is a delivered bolus. A stop well before it is an interruption (an occlusion, say).
+    static func progressStoppedMeansDelivered(expectedEnd: Date, at now: Date) -> Bool {
+        now >= expectedEnd.addingTimeInterval(-earlyStopTolerance)
+    }
+
     static func clampedMinutes(_ minutes: Int) -> Int {
         min(max(minutes, minutesRange.lowerBound), minutesRange.upperBound)
     }
