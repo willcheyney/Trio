@@ -51,6 +51,8 @@ struct PrebolusTimerSettingsView: BaseView {
             }
         }
         .listSectionSpacing(sectionSpacing)
+        // the first section has no header, so give it the room a header would
+        .contentMargins(.top, 20, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(appState.trioBackgroundColor(for: colorScheme))
         .navigationTitle("Pre-bolus Timer")
