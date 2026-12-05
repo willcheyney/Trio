@@ -552,7 +552,13 @@ extension Home.RootView {
                         .minimumScaleFactor(0.8)
                     }
 
+                    // a faint full-length track shows the whole timer, with the bolus bar shrinking along it
                     BolusProgressBar(progress: Decimal(run.remainingFraction(at: context.date)))
+                        .background(
+                            RoundedRectangle(cornerRadius: 15)
+                                .fill(Color.primary.opacity(0.15))
+                                .frame(height: 6)
+                        )
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Pre-bolus timer", comment: "Accessibility label"))
