@@ -101,7 +101,7 @@ private struct PrebolusTimerSubtitle: View {
                 Text("remaining", comment: "Pre-bolus timer card").fontWeight(.semibold)
                     + Text(" ")
                     + Text(
-                        "of \(context.attributes.durationMinutes) min",
+                        "of your \(context.attributes.durationMinutes) min pre-bolus timer",
                         comment: "Pre-bolus timer card: the timer length after 'remaining'"
                     )
             }
