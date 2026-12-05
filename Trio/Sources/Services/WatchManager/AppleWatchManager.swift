@@ -20,6 +20,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
     @Injected() var broadcaster: Broadcaster!
     @Injected() private var apsManager: APSManager!
+    @Injected() private var prebolusTimer: PrebolusTimerManager!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var fileStorage: FileStorage!
     @Injected() private var glucoseStorage: GlucoseStorage!
@@ -1029,6 +1030,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // Enact bolus via APS Manager
                 let bolusDouble = NSDecimalNumber(decimal: bolusAmount).doubleValue
+                await prebolusTimer.armMealBolus(
+                    bolusUnits: bolusAmount,
+                    carbs: carbsAmount,
+                    carbDate: date,
+                    source: .watch
+                )
                 await apsManager.enactBolus(amount: bolusDouble, isSMB: false) { success, message in
                     // Acknowledge success or error of bolus
                     self.sendAcknowledgment(

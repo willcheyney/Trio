@@ -30,6 +30,7 @@ extension Home {
         @ObservationIgnored @Injected() var iobService: IOBService!
         @ObservationIgnored @Injected() var fileStorage: FileStorage!
         @ObservationIgnored @Injected() var unlockmanager: UnlockManager!
+        @ObservationIgnored @Injected() var prebolusTimer: PrebolusTimerManager!
 
         var cgmStateModel: CGMSettings.StateModel {
             CGMSettings.StateModel.shared
@@ -69,6 +70,8 @@ extension Home {
         var errorMessage: String?
         var errorDate: Date?
         var bolusProgress: Decimal?
+        /// The running pre-bolus timer, nil when none.
+        var prebolusRun: PrebolusTimerRun?
         var eventualBG: Int?
         var units: GlucoseUnits = .mgdL
         var pumpDisplayState: PumpDisplayState?
@@ -665,6 +668,11 @@ extension Home {
                 .weakAssign(to: \.bolusProgress, on: self)
                 .store(in: &lifetime)
 
+            prebolusTimer.runSubject
+                .receive(on: DispatchQueue.main)
+                .weakAssign(to: \.prebolusRun, on: self)
+                .store(in: &lifetime)
+
             apsManager.pumpDisplayState
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] state in
@@ -824,6 +832,10 @@ extension Home {
         func showProgressView() {
             glucoseStorage
                 .isGlucoseDataFresh(glucoseFromPersistence.first?.date) ? (waitForSuggestion = true) : (waitForSuggestion = false)
+        }
+
+        @MainActor func cancelPrebolusTimer() {
+            prebolusTimer.cancel()
         }
 
         func cancelBolus() {

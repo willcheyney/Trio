@@ -73,6 +73,9 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var timeInRangeType: TimeInRangeType = .timeInTightRange
     var homeStatsPanelFace: HomeStatsPanelFace = .timeInRange
     var requireAdjustmentsConfirmation: Bool = false
+    /// Count down after a meal bolus (a bolus entered with carbs) finishes, to time pre-bolusing.
+    var prebolusTimerEnabled: Bool = true
+    var prebolusTimerMinutes: Int = 15
 
     /// Selected Garmin watchface (Trio or SwissAlpine)
     var garminWatchface: GarminWatchface = .trio
@@ -363,6 +366,14 @@ extension TrioSettings: Decodable {
 
         if let requireAdjustmentsConfirmation = try? container.decode(Bool.self, forKey: .requireAdjustmentsConfirmation) {
             settings.requireAdjustmentsConfirmation = requireAdjustmentsConfirmation
+        }
+
+        if let prebolusTimerEnabled = try? container.decode(Bool.self, forKey: .prebolusTimerEnabled) {
+            settings.prebolusTimerEnabled = prebolusTimerEnabled
+        }
+
+        if let prebolusTimerMinutes = try? container.decode(Int.self, forKey: .prebolusTimerMinutes) {
+            settings.prebolusTimerMinutes = prebolusTimerMinutes
         }
 
         if let garminWatchface = try? container.decode(GarminWatchface.self, forKey: .garminWatchface) {

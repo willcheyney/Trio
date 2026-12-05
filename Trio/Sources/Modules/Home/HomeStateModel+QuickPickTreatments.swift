@@ -171,7 +171,8 @@ extension Home.StateModel {
     /// if the amount was invalid, authentication was declined/failed, or the pump rejected the bolus,
     /// `.succeeded` otherwise. On a pump-level failure, `failureMessage` carries the pump's own reason.
     private func enactQuickPickBolus(
-        _ bolusAmount: Decimal?
+        _ bolusAmount: Decimal?,
+        mealCarbs: Decimal?
     ) async -> (result: Home.QuickPickTreatmentOutcome.ActionResult?, failureMessage: String?) {
         guard let bolusAmount else { return (nil, nil) }
         guard bolusAmount > 0 else { return (.failed, nil) }
@@ -182,6 +183,13 @@ extension Home.StateModel {
         )
         do {
             guard try await unlockmanager.unlock() else { return (.failed, nil) }
+            // a Quick Pick with carbs is a meal bolus, like a meal preset on the Treatments screen
+            await prebolusTimer.armMealBolus(
+                bolusUnits: Decimal(delivery),
+                carbs: mealCarbs ?? 0,
+                carbDate: Date(),
+                source: .quickPick
+            )
             var bolusSucceeded = false
             var pumpMessage: String?
             await apsManager.enactBolus(amount: delivery, isSMB: false) { success, message in
@@ -201,7 +209,7 @@ extension Home.StateModel {
     /// tell the user about a partial failure instead of silently losing one half of a combined pick.
     func enactQuickPickTreatment(bolusAmount: Decimal?, carbAmount: Decimal?) async -> Home.QuickPickTreatmentOutcome {
         async let carbsResult = storeQuickPickCarbs(carbAmount)
-        async let bolusOutcome = enactQuickPickBolus(bolusAmount)
+        async let bolusOutcome = enactQuickPickBolus(bolusAmount, mealCarbs: carbAmount)
         var outcome = Home.QuickPickTreatmentOutcome()
         let (carbsResultValue, bolusOutcomeValue) = await (carbsResult, bolusOutcome)
         outcome.carbsResult = carbsResultValue

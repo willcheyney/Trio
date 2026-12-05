@@ -643,6 +643,9 @@ final class BaseAPSManager: APSManager, Injectable {
 
         if let error = verifyStatus() {
             processError(error)
+            if !isSMB {
+                Foundation.NotificationCenter.default.post(name: .trioManualBolusFailed, object: nil)
+            }
             // Capture broadcaster and queue before async context
             let broadcaster = self.broadcaster
             Task { @MainActor in
@@ -655,6 +658,9 @@ final class BaseAPSManager: APSManager, Injectable {
         }
 
         guard let pump = pumpManager else {
+            if !isSMB {
+                Foundation.NotificationCenter.default.post(name: .trioManualBolusFailed, object: nil)
+            }
             callback?(false, String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"))
             return
         }
@@ -666,6 +672,10 @@ final class BaseAPSManager: APSManager, Injectable {
         do {
             try await pump.enactBolus(units: roundedAmount, automatic: isSMB)
             debug(.apsManager, "Bolus succeeded")
+            if !isSMB {
+                // pre-bolus timer: the pump accepted a manual bolus (posted before progress starts)
+                Foundation.NotificationCenter.default.post(name: .trioManualBolusEnacted, object: nil)
+            }
             bolusProgress.send(0)
             callback?(true, String(localized: "Bolus enacted successfully.", comment: "Success message for enacting a bolus"))
             if !isSMB {
@@ -680,6 +690,9 @@ final class BaseAPSManager: APSManager, Injectable {
             }
         } catch {
             warning(.apsManager, "Bolus failed with error: \(error)")
+            if !isSMB {
+                Foundation.NotificationCenter.default.post(name: .trioManualBolusFailed, object: nil)
+            }
             lastError.send(APSError.pumpError(error))
             issueAlertForCategory(
                 .bolusFailed,
@@ -705,6 +718,8 @@ final class BaseAPSManager: APSManager, Injectable {
     func cancelBolus(_ callback: ((Bool, String) -> Void)?) async {
         guard let pump = pumpManager, pump.status.pumpStatus.bolusing else { return }
         debug(.apsManager, "Cancel bolus")
+        // before the pump answers, so a late "complete" progress report can't start a pre-bolus timer
+        Foundation.NotificationCenter.default.post(name: .trioBolusCancelRequested, object: nil)
         do {
             _ = try await pump.cancelBolus()
             debug(.apsManager, "Bolus cancelled")

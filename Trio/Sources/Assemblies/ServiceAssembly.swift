@@ -34,6 +34,14 @@ final class ServiceAssembly: Assembly {
                 LiveActivityManager(resolver: r)
             }
         }
+        container.register(PrebolusTimerManager.self) { r in
+            // main-actor bound; built on the main thread even if first resolved elsewhere
+            if Thread.isMainThread {
+                return MainActor.assumeIsolated { PrebolusTimerManager(resolver: r) }
+            }
+            return DispatchQueue.main.sync { MainActor.assumeIsolated { PrebolusTimerManager(resolver: r) } }
+        }
+        .inObjectScope(.container)
         container.register(IOBService.self) { r in BaseIOBService(resolver: r) }
         container.register(BolusSafetyValidator.self) { r in BaseBolusSafetyValidator(resolver: r) }
         container.register(AdjustmentManager.self) { r in BaseAdjustmentManager(resolver: r) }

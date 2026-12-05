@@ -237,6 +237,11 @@ extension BaseUserNotificationsManager: UNUserNotificationCenterDelegate {
             return
         }
 
+        if userInfo["prebolusTimer"] as? Bool == true {
+            Foundation.NotificationCenter.default.post(name: .trioOpenHomeTab, object: nil)
+            return
+        }
+
         // Handle quick snooze actions (from notification action buttons).
         if let quickAction = NotificationResponseAction(rawValue: response.actionIdentifier) {
             Task { @MainActor [weak self] in

@@ -18,6 +18,8 @@ protocol NightscoutManager: GlucoseSource {
     func uploadTempTargets() async
     func uploadProfiles() async throws
     @discardableResult func uploadNoteTreatment(note: String) async -> Bool
+    /// Uploads a note dated `date` (not now). Returns false if Nightscout upload is off or fails.
+    @discardableResult func uploadNoteTreatment(note: String, date: Date) async -> Bool
     func importSettings() async -> ScheduledNightscoutProfile?
     var cgmURL: URL? { get }
 }
@@ -1360,6 +1362,18 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 //            await uploadTreatments([noteTreatment], fileToSave: OpenAPS.Nightscout.uploadedNotes)
         }
         return false
+    }
+
+    @discardableResult func uploadNoteTreatment(note: String, date: Date) async -> Bool {
+        let noteTreatment = NightscoutTreatment(
+            eventType: .nsNote,
+            createdAt: date,
+            enteredBy: NightscoutTreatment.local,
+            notes: note,
+            targetTop: nil,
+            targetBottom: nil
+        )
+        return await uploadNonCoreDataTreatments([noteTreatment])
     }
 }
 

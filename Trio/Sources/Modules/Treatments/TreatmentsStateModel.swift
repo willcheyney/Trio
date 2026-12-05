@@ -19,6 +19,7 @@ extension Treatments {
         @ObservationIgnored @Injected() var glucoseStorage: GlucoseStorage!
         @ObservationIgnored @Injected() var determinationStorage: DeterminationStorage!
         @ObservationIgnored @Injected() var bolusCalculationManager: BolusCalculationManager!
+        @ObservationIgnored @Injected() var prebolusTimer: PrebolusTimerManager!
 
         var lowGlucose: Decimal = 70
         var highGlucose: Decimal = 180
@@ -644,6 +645,15 @@ extension Treatments {
                     await MainActor.run {
                         self.isAwaitingDeterminationResult = true
                     }
+                    // a bolus with carbs is a meal: count down once it has been delivered
+                    let (carbs, carbDate, openedAt) = await MainActor.run { (self.carbs, self.date, self.defaultDate) }
+                    await prebolusTimer.armMealBolus(
+                        bolusUnits: Decimal(maxAmount),
+                        carbs: carbs,
+                        carbDate: carbDate,
+                        referenceDate: openedAt,
+                        source: .treatments
+                    )
                     await apsManager.enactBolus(amount: maxAmount, isSMB: false, callback: nil)
                 }
             } catch {

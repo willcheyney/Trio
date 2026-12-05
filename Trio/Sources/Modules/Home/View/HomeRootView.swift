@@ -429,6 +429,10 @@ extension Home {
             .ignoresSafeArea(.container, edges: .bottom)
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .blur(radius: state.waitForSuggestion ? 8 : 0)
+            .onReceive(Foundation.NotificationCenter.default.publisher(for: .trioOpenHomeTab)) { _ in
+                // the pre-bolus Live Activity, Dynamic Island and notification open the Home tab
+                selectedTab = 0
+            }
             .onChange(of: selectedTab) {
                 if selectedTab != 3, !settingsPath.isEmpty {
                     settingsPath = NavigationPath()
@@ -554,6 +558,10 @@ extension Home {
 
                 treatmentButton
             }.ignoresSafeArea(.keyboard, edges: .bottom).blur(radius: state.waitForSuggestion ? 8 : 0)
+                .onReceive(Foundation.NotificationCenter.default.publisher(for: .trioOpenHomeTab)) { _ in
+                    // the pre-bolus Live Activity, Dynamic Island and notification open the Home tab
+                    selectedTab = 0
+                }
                 .onChange(of: selectedTab) {
                     // reset only when leaving Settings; programmatic pushes survive the switch
                     if selectedTab != 3, !settingsPath.isEmpty {

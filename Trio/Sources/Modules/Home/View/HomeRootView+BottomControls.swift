@@ -2,7 +2,7 @@ import CoreData
 import SwiftDate
 import SwiftUI
 
-// MARK: - Zone E: bottom controls (adjustment panel / bolus progress)
+// MARK: - Zone E: bottom controls (adjustment panel / bolus progress / pre-bolus timer)
 
 extension Home.RootView {
     var bolusProgressFormatter: NumberFormatter {
@@ -524,6 +524,56 @@ extension Home.RootView {
         }
     }
 
+    /// The pre-bolus timer: the bolus card's chrome and bar, with the countdown set like the Time in Range banner.
+    @ViewBuilder func prebolusTimerView(_ run: PrebolusTimerRun) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = run.remaining(at: context.date)
+            let clock = PrebolusTimerRules.clockString(remaining)
+            let lengthString = String(
+                localized: "of \(run.durationMinutes) min",
+                comment: "Pre-bolus timer card: the timer length after 'remaining'"
+            )
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(clock)
+                            .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                        (
+                            Text("remaining", comment: "Pre-bolus timer card").fontWeight(.semibold)
+                                + Text(" ")
+                                + Text(lengthString)
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    }
+
+                    BolusProgressBar(progress: Decimal(run.remainingFraction(at: context.date)))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Pre-bolus timer", comment: "Accessibility label"))
+                .accessibilityValue(Text("\(clock) remaining \(lengthString)"))
+
+                Button {
+                    state.cancelPrebolusTimer()
+                } label: {
+                    Image(systemName: "xmark.app")
+                        .font(.system(size: 25))
+                }
+                .accessibilityLabel(Text("Cancel pre-bolus timer"))
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 18)
+            .frame(height: HomeLayout.bottomPanelHeight)
+            .glassPanel(tint: .insulin, tintOpacity: 0.18, strokeOpacity: 0.30)
+            .padding(.horizontal, 10)
+        }
+    }
+
     func statsDistributionBar(_ segments: [(color: Color, fraction: CGFloat)]) -> some View {
         GeometryReader { g in
             let spacing: CGFloat = 2
@@ -812,14 +862,19 @@ extension Home.RootView {
     @ViewBuilder func bottomControls() -> some View {
         VStack(spacing: HomeLayout.bottomZonePadding) {
             Group {
+                // a bolus takes the slot first; the pre-bolus timer (which starts when a meal bolus
+                // finishes) shows in its place until it ends, then the adjustment panel returns
                 if let progress = state.bolusProgress {
                     bolusView(progress)
+                } else if let run = state.prebolusRun {
+                    prebolusTimerView(run)
                 } else {
                     adjustmentView()
                 }
             }
             .frame(height: HomeLayout.bottomPanelHeight)
             .animation(.easeInOut(duration: 0.2), value: state.bolusProgress != nil)
+            .animation(.easeInOut(duration: 0.2), value: state.prebolusRun != nil)
 
             multiUsePanel()
                 .frame(height: HomeLayout.statsBannerHeight)

@@ -1,0 +1,152 @@
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+/// Lock screen and Dynamic Island countdown for the pre-bolus timer.
+///
+/// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the end date
+/// passes the activity is stale and reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
+struct PrebolusTimerLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in
+            PrebolusTimerLockScreenView(context: context)
+                .addLiveActivityModifiers(isWatchOS: false)
+                .widgetURL(PrebolusTimerLink.url)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label {
+                        Text("Pre-bolus", comment: "Dynamic Island label for the pre-bolus timer")
+                    } icon: {
+                        Image(systemName: "timer")
+                    }
+                    .font(.subheadline).fontWeight(.semibold)
+                    .foregroundStyle(PrebolusTimerStyle.tint)
+                    .padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    PrebolusTimerCountdownText(context: context)
+                        .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.trailing, 6)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        PrebolusTimerSubtitle(context: context)
+                        PrebolusTimerBar(context: context)
+                    }
+                    .padding(.horizontal, 6)
+                }
+            } compactLeading: {
+                Image(systemName: "timer")
+                    .foregroundStyle(PrebolusTimerStyle.tint)
+            } compactTrailing: {
+                PrebolusTimerCountdownText(context: context)
+                    .font(.subheadline).fontWeight(.semibold).fontDesign(.rounded)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 52)
+            } minimal: {
+                if context.isStale {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(PrebolusTimerStyle.tint)
+                } else {
+                    ProgressView(
+                        timerInterval: context.state.startDate ... context.state.endDate,
+                        countsDown: true,
+                        label: { EmptyView() },
+                        currentValueLabel: {
+                            Image(systemName: "timer")
+                                .font(.caption2)
+                        }
+                    )
+                    .progressViewStyle(.circular)
+                    .tint(PrebolusTimerStyle.tint)
+                }
+            }
+            .widgetURL(PrebolusTimerLink.url)
+            .keylineTint(PrebolusTimerStyle.tint)
+        }
+    }
+}
+
+private enum PrebolusTimerStyle {
+    /// The middle stop of the bolus progress bar's gradient, which the Home card uses.
+    static let tint = Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765)
+}
+
+/// "14:55", counting down; "0:00" once finished.
+private struct PrebolusTimerCountdownText: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        if context.isStale {
+            Text("0:00")
+                .monospacedDigit()
+        } else {
+            Text(timerInterval: context.state.startDate ... context.state.endDate, countsDown: true)
+                .monospacedDigit()
+        }
+    }
+}
+
+/// "remaining of 15 min", with "remaining" heavier, as on the Home card.
+private struct PrebolusTimerSubtitle: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        Group {
+            if context.isStale {
+                Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
+                    .fontWeight(.semibold)
+            } else {
+                Text("remaining", comment: "Pre-bolus timer card").fontWeight(.semibold)
+                    + Text(" ")
+                    + Text(
+                        "of \(context.attributes.durationMinutes) min",
+                        comment: "Pre-bolus timer card: the timer length after 'remaining'"
+                    )
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+private struct PrebolusTimerBar: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        // iOS animates this between the two dates without Trio running
+        ProgressView(
+            timerInterval: context.state.startDate ... context.state.endDate,
+            countsDown: true,
+            label: { EmptyView() },
+            currentValueLabel: { EmptyView() }
+        )
+        .progressViewStyle(.linear)
+        .tint(PrebolusTimerStyle.tint)
+        .opacity(context.isStale ? 0 : 1)
+    }
+}
+
+private struct PrebolusTimerLockScreenView: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "timer")
+                    .font(.title3)
+                    .foregroundStyle(PrebolusTimerStyle.tint)
+                PrebolusTimerCountdownText(context: context)
+                    .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+                    .fixedSize()
+                PrebolusTimerSubtitle(context: context)
+                Spacer(minLength: 0)
+            }
+            PrebolusTimerBar(context: context)
+        }
+    }
+}

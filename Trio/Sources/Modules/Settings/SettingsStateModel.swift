@@ -20,6 +20,8 @@ extension Settings {
         @Published var debugOptions = false
         @Published var serviceUIType: ServiceUI.Type?
         @Published var setupTidepool = false
+        @Published var prebolusTimerEnabled = true
+        @Published var prebolusTimerMinutes = PrebolusTimerRules.defaultMinutes
 
         private(set) var buildNumber = ""
         private(set) var versionNumber = ""
@@ -31,6 +33,10 @@ extension Settings {
 
             subscribeSetting(\.debugOptions, on: $debugOptions) { debugOptions = $0 }
             subscribeSetting(\.dosingMode, on: $dosingMode) { dosingMode = $0 }
+            subscribeSetting(\.prebolusTimerEnabled, on: $prebolusTimerEnabled) { prebolusTimerEnabled = $0 }
+            subscribeSetting(\.prebolusTimerMinutes, on: $prebolusTimerMinutes) {
+                prebolusTimerMinutes = PrebolusTimerRules.clampedMinutes($0)
+            }
             broadcaster.register(SettingsObserver.self, observer: self)
 
             buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
