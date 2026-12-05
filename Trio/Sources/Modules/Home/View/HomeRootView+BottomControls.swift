@@ -550,13 +550,17 @@ extension Home.RootView {
                         .minimumScaleFactor(0.8)
                     }
 
-                    // full-length track behind the shrinking bar
-                    BolusProgressBar(progress: Decimal(run.remainingFraction(at: context.date)))
-                        .background(
-                            RoundedRectangle(cornerRadius: 15)
-                                .fill(Color.primary.opacity(0.15))
-                                .frame(height: 6)
-                        )
+                    // full-length track behind the shrinking bar, coloured as on the Lock Screen
+                    GeometryReader { geo in
+                        RoundedRectangle(cornerRadius: 15)
+                            .fill(Color.primary.opacity(0.15))
+                            .overlay(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 15)
+                                    .fill(PrebolusTimerStyle.tint)
+                                    .frame(width: geo.size.width * run.remainingFraction(at: context.date))
+                            }
+                    }
+                    .frame(height: 6)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Pre-bolus timer", comment: "Accessibility label"))

@@ -69,11 +69,6 @@ struct PrebolusTimerLiveActivity: Widget {
     }
 }
 
-private enum PrebolusTimerStyle {
-    /// The middle stop of the bolus progress bar's gradient, which the Home card uses.
-    static let tint = Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765)
-}
-
 /// "14:55", counting down; "0:00" once finished.
 private struct PrebolusTimerCountdownText: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
@@ -141,8 +136,8 @@ private struct PrebolusTimerLockScreenView: View {
                     .font(.title3)
                     .foregroundStyle(PrebolusTimerStyle.tint)
                 // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
-                // renderer, so a hidden "00:00" sets its width instead.
-                Text(verbatim: "00:00")
+                // renderer, so hidden text of the same width sets its width instead.
+                Text(verbatim: context.state.minuteDigits > 1 ? "00:00" : "0:00")
                     .monospacedDigit()
                     .hidden()
                     .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }

@@ -78,6 +78,16 @@ import Testing
         #expect(PrebolusTimerRules.clampedMinutes(90) == 45)
     }
 
+    @Test("Lock Screen countdown is sized for two minute digits until under ten minutes") func minuteDigits() {
+        let end = now.addingTimeInterval(15 * 60)
+        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: now).minuteDigits == 2)
+        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-600)).minuteDigits == 2)
+        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: end, at: end.addingTimeInterval(-599)).minuteDigits == 1)
+        // still delivering: the countdown holds at the full length
+        let short = now.addingTimeInterval(5 * 60)
+        #expect(PrebolusTimerAttributes.ContentState(startDate: now, endDate: short, at: now.addingTimeInterval(-90)).minuteDigits == 1)
+    }
+
     // MARK: - Bolus completion while Trio is asleep
 
     @Test("Completion noticed late (phone locked) counts from the pump's end time") func lateCompletion() {

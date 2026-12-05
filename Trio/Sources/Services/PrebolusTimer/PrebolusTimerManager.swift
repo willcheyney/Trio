@@ -162,7 +162,7 @@ extension Foundation.Notification.Name {
                 guard let self else { return }
                 refresh()
                 // a timer started from the background (an Apple Watch bolus) gets its Live Activity now
-                if let run { startLiveActivity(for: run) }
+                if let run { updateLiveActivity(for: run) }
             }
             .store(in: &lifetime)
     }
@@ -271,8 +271,13 @@ extension Foundation.Notification.Name {
         if run == nil, pending == nil, hasLiveActivity {
             endLiveActivities()
         }
-        if let current = run, Date() >= current.endDate {
-            end(current, outcome: .finished)
+        if let current = run {
+            if Date() >= current.endDate {
+                end(current, outcome: .finished)
+            } else if hasLiveActivity {
+                // keeps the countdown's width right once it drops below ten minutes
+                updateLiveActivity(for: current)
+            }
         }
         flushLog()
     }
@@ -379,11 +384,9 @@ extension Foundation.Notification.Name {
             startLiveActivity(for: run)
             return
         }
-        let content = ActivityContent(
-            state: PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate),
-            staleDate: run.endDate
-        )
-        for activity in activities {
+        let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
+        let content = ActivityContent(state: state, staleDate: run.endDate)
+        for activity in activities where activity.content.state != state {
             Task { await activity.update(content) }
         }
     }
