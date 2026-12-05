@@ -331,11 +331,11 @@ extension Foundation.Notification.Name {
         startLiveActivity(state: .init(startDate: run.startDate, endDate: run.endDate), durationMinutes: run.durationMinutes)
     }
 
-    /// Only works while Trio is on screen.
+    /// Only works while Trio is in the foreground, which includes the inactive moment while Face ID confirms a bolus.
     private func startLiveActivity(state: PrebolusTimerAttributes.ContentState, durationMinutes: Int) {
         guard showsLiveActivity,
               ActivityAuthorizationInfo().areActivitiesEnabled,
-              UIApplication.shared.applicationState == .active,
+              UIApplication.shared.applicationState != .background,
               Date() < state.endDate
         else { return }
 
