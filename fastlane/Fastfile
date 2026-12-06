@@ -157,7 +157,7 @@ platform :ios do
     rescue => error
       # Xcode 27.2's altool logs a missing resume file after a successful upload, and fastlane reports any
       # logged error as a failed upload. Let that through when it is the only error; fail on anything else.
-      resume_file_error = /\[ContentDelivery\.Uploader\.\w+\] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'\. The file doesn’t exist\. \(4\) The file doesn’t exist\./
+      resume_file_error = /\[ContentDelivery\.Uploader\.\w+\] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'\. The file doesn\u2019t exist\. \(4\) The file doesn\u2019t exist\./
       other_errors = error.message.sub("Error uploading ipa file:", "").sub("[Application Loader Error Output]:", "").gsub(resume_file_error, "").strip
       raise unless error.message.match?(resume_file_error) && other_errors.empty?
       UI.important("Uploaded; ignoring altool's missing resume file message")
