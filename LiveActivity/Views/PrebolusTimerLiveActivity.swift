@@ -162,8 +162,9 @@ private struct PrebolusTimerLockScreenView: View {
             }
             PrebolusTimerBar(context: context)
         }
-        // The countdown's line leaves about 6 pt above its digits, which made the space above them look 6 pt wider
-        // than the space at the sides and below the bar.
-        .padding(.top, -6)
+        // The countdown's line leaves about 6 pt above its digits. Shift the content so the digits and the bar sit
+        // about 16 pt from the top and bottom edges, close to a notification's spacing.
+        .padding(.top, -3)
+        .padding(.bottom, 2)
     }
 }
