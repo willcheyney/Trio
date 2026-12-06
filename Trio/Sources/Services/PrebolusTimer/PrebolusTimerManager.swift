@@ -53,6 +53,7 @@ extension Foundation.Notification.Name {
     private static let runKey = "prebolusTimer.run"
     private static let unsentLogKey = "prebolusTimer.unsentLog"
     private static let notificationID = "trio.prebolusTimer.finished"
+    private static let testDeliverySeconds: TimeInterval = 10
     private static let pendingLifetime: TimeInterval = 2 * 60
     private static let completeFraction: Decimal = 0.995
     private static let unsentLogLimit = 200
@@ -101,8 +102,8 @@ extension Foundation.Notification.Name {
         pending = PendingBolus(units: bolusUnits, carbs: carbs, source: source, armedAt: Date())
         debug(.service, "Pre-bolus timer: armed for \(bolusUnits) U, \(carbs) g via \(source.rawValue)")
 
-        // iOS only starts a Live Activity while Trio is on screen, and the pump accepts the bolus seconds later,
-        // usually after the phone is locked. Start it now; it is moved onto the pump's times from the background.
+        // iOS only starts a Live Activity while Trio is on screen, and the bolus finishes later, usually with the
+        // phone locked. Request it now, scheduled for the end of delivery; the pump's times update it later.
         let start = estimatedDeliveryEnd(units: bolusUnits)
         startLiveActivity(
             state: .init(startDate: start, endDate: start.addingTimeInterval(TimeInterval(configuredMinutes * 60))),
@@ -110,11 +111,12 @@ extension Foundation.Notification.Name {
         )
     }
 
-    /// A one-minute timer without a bolus, to check the Live Activity and the notification. Not logged.
+    /// A one-minute timer without a bolus, to check the Live Activity and the notification. It starts after a
+    /// short pause, as a bolus would once delivered, so the Live Activity's scheduled start can be seen. Not logged.
     func startTest() {
         guard run == nil else { return }
         begin(PrebolusTimerRun(
-            startDate: Date(),
+            startDate: Date().addingTimeInterval(Self.testDeliverySeconds),
             durationMinutes: 1,
             bolusUnits: 0,
             carbs: 0,
@@ -351,7 +353,7 @@ extension Foundation.Notification.Name {
     // MARK: - Live Activity
 
     private var hasLiveActivity: Bool {
-        Activity<PrebolusTimerAttributes>.activities.contains { $0.activityState == .active || $0.activityState == .stale }
+        Activity<PrebolusTimerAttributes>.activities.contains { $0.activityState.isShownOrScheduled }
     }
 
     private func startLiveActivity(for run: PrebolusTimerRun) {
@@ -367,13 +369,23 @@ extension Foundation.Notification.Name {
         else { return }
 
         let existing = Activity<PrebolusTimerAttributes>.activities
-        if existing.contains(where: { $0.content.state == state && $0.activityState == .active }) { return }
+        if existing.contains(where: { $0.content.state == state && $0.activityState.isShownOrScheduled }) { return }
         endLiveActivities()
+        let attributes = PrebolusTimerAttributes(durationMinutes: durationMinutes)
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
         do {
-            _ = try Activity.request(
-                attributes: PrebolusTimerAttributes(durationMinutes: durationMinutes),
-                content: ActivityContent(state: state, staleDate: state.staleDate)
-            )
+            if #available(iOS 26.0, *), state.startDate > Date() {
+                // appears, with an alert, once delivery ends, even if Trio is suspended by then
+                _ = try Activity.request(
+                    attributes: attributes,
+                    content: content,
+                    style: .standard,
+                    alertConfiguration: Self.startAlert(durationMinutes: durationMinutes),
+                    start: state.startDate
+                )
+            } else {
+                _ = try Activity.request(attributes: attributes, content: content)
+            }
         } catch {
             warning(.service, "Pre-bolus timer: Live Activity not started: \(error.localizedDescription)")
         }
@@ -393,8 +405,28 @@ extension Foundation.Notification.Name {
         let state = PrebolusTimerAttributes.ContentState(startDate: run.startDate, endDate: run.endDate)
         let content = ActivityContent(state: state, staleDate: state.staleDate)
         for activity in activities where activity.content.state != state {
-            Task { await activity.update(content) }
+            // iOS rejects an update to a scheduled activity that doesn't repeat its start alert
+            if #available(iOS 26.0, *), activity.activityState == .pending {
+                let alert = Self.startAlert(durationMinutes: activity.attributes.durationMinutes)
+                Task { await activity.update(content, alertConfiguration: alert) }
+            } else {
+                Task { await activity.update(content) }
+            }
         }
+    }
+
+    private static func startAlert(durationMinutes: Int) -> AlertConfiguration {
+        AlertConfiguration(
+            title: LocalizedStringResource(
+                "Pre-bolus timer started",
+                comment: "Alert when the pre-bolus timer's Live Activity appears"
+            ),
+            body: LocalizedStringResource(
+                "Counting down \(durationMinutes) min.",
+                comment: "Alert when the pre-bolus timer's Live Activity appears; the placeholder is the timer length"
+            ),
+            sound: .default
+        )
     }
 
     private func endLiveActivities() {
@@ -472,5 +504,12 @@ extension Foundation.Notification.Name {
                 unsentLog.removeAll { $0 == entry }
             }
         }
+    }
+}
+
+private extension ActivityState {
+    var isShownOrScheduled: Bool {
+        if #available(iOS 26.0, *), self == .pending { return true }
+        return self == .active || self == .stale
     }
 }

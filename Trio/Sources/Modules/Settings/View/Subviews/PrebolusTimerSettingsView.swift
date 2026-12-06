@@ -44,7 +44,7 @@ struct PrebolusTimerSettingsView: BaseView {
                 }
                 .listRowBackground(Color.chart)
 
-                Section(footer: Text("Runs a one-minute timer without a bolus. It isn't logged to Nightscout.")) {
+                Section(footer: Text("Runs a one-minute timer without a bolus, starting after 10 seconds as if a bolus were delivering. It isn't logged to Nightscout.")) {
                     Button("Test Timer") { state.startPrebolusTimerTest() }
                 }
                 .listRowBackground(Color.chart)
