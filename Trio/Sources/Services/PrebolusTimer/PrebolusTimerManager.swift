@@ -23,6 +23,7 @@ extension Foundation.Notification.Name {
 /// delivery end, and corrected as delivery progresses. A bolus that fails or is cancelled withdraws the timer.
 @MainActor final class PrebolusTimerManager: Injectable, SettingsObserver {
     @Injected() private var settingsManager: SettingsManager!
+    @Injected() private var deviceDataManager: DeviceDataManager!
     @Injected() private var apsManager: APSManager!
     @Injected() private var nightscoutManager: NightscoutManager!
     @Injected() private var broadcaster: Broadcaster!
@@ -152,10 +153,12 @@ extension Foundation.Notification.Name {
             .sink { [weak self] in self?.bolusProgressChanged($0) }
             .store(in: &lifetime)
 
-        // Trio loops in the background, which lets an overdue timer end and the log upload with the app closed.
-        apsManager.lastLoopDateSubject
+        // Trio wakes in the background for each pump check, which lets an overdue timer end, and its Live Activity
+        // clear, with the app closed. The check fires even when the loop that follows fails.
+        apsManager.lastLoopDateSubject.map { _ in }
+            .merge(with: deviceDataManager.recommendsLoop)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refresh() }
+            .sink { [weak self] in self?.refresh() }
             .store(in: &lifetime)
 
         center.publisher(for: UIApplication.didBecomeActiveNotification)

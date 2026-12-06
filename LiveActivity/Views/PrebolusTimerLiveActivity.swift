@@ -126,6 +126,8 @@ private struct PrebolusTimerBar: View {
         )
         .progressViewStyle(.linear)
         .tint(PrebolusTimerStyle.tint)
+        // full-length track behind the shrinking bar, as on the Home card
+        .background(Capsule().fill(Color.primary.opacity(0.15)))
         .opacity(context.isFinished ? 0 : 1)
     }
 }
