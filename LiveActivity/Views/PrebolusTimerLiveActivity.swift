@@ -7,6 +7,10 @@ import WidgetKit
 /// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the timer ends the
 /// activity reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
 struct PrebolusTimerLiveActivity: Widget {
+    /// The expanded Dynamic Island clips its bottom corners; this keeps the bar's ends clear of them, and the rows
+    /// above aligned with it.
+    private static let expandedInset: CGFloat = 12
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in
             PrebolusTimerLockScreenView(context: context)
@@ -22,20 +26,20 @@ struct PrebolusTimerLiveActivity: Widget {
                     }
                     .font(.subheadline).fontWeight(.semibold)
                     .foregroundStyle(PrebolusTimerStyle.tint)
-                    .padding(.leading, 6)
+                    .padding(.leading, Self.expandedInset)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     PrebolusTimerCountdownText(context: context)
                         .font(.title2).fontWeight(.bold).fontDesign(.rounded)
                         .multilineTextAlignment(.trailing)
-                        .padding(.trailing, 6)
+                        .padding(.trailing, Self.expandedInset)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         PrebolusTimerSubtitle(context: context)
                         PrebolusTimerBar(context: context)
                     }
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Self.expandedInset)
                 }
             } compactLeading: {
                 Image(systemName: "timer")
