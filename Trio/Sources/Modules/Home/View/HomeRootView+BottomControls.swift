@@ -529,7 +529,7 @@ extension Home.RootView {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let clock = PrebolusTimerRules.clockString(run.remaining(at: context.date))
             let lengthString = String(
-                localized: "of your \(run.durationMinutes) min pre-bolus timer",
+                localized: "of \(run.durationMinutes) min pre-bolus timer",
                 comment: "Pre-bolus timer card: the timer length after 'remaining'"
             )
 
