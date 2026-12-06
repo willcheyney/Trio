@@ -115,6 +115,7 @@ private struct PrebolusTimerSubtitle: View {
 
 private struct PrebolusTimerBar: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
+    private static let height: CGFloat = 6
 
     var body: some View {
         // iOS animates this between the two dates without Trio running
@@ -126,8 +127,12 @@ private struct PrebolusTimerBar: View {
         )
         .progressViewStyle(.linear)
         .tint(PrebolusTimerStyle.tint)
-        // full-length track behind the shrinking bar, as on the Home card
-        .background(Capsule().fill(Color.primary.opacity(0.15)))
+        // iOS draws this bar 4 pt tall over a faint track of its own. Scaled to the Home card's 6 pt, and over this
+        // lighter layer, the two tracks together match the Home card's.
+        .scaleEffect(x: 1, y: Self.height / 4)
+        .frame(height: Self.height)
+        .background(Color.primary.opacity(0.08))
+        .clipShape(Capsule())
         .opacity(context.isFinished ? 0 : 1)
     }
 }
