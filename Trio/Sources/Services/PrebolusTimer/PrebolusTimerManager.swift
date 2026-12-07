@@ -18,9 +18,10 @@ extension Foundation.Notification.Name {
 
 /// Counts down after a meal bolus (a manual bolus entered with carbs) has been delivered.
 ///
-/// The countdown has to start on time with the phone locked, when Trio is usually suspended. So once the pump
-/// accepts the bolus, the end notification and the Live Activity are scheduled with iOS from the pump's expected
-/// delivery end, and corrected as delivery progresses. A bolus that fails or is cancelled withdraws the timer.
+/// The countdown has to start on time with the phone locked, when Trio is usually suspended. So the Live Activity
+/// starts when the bolus is confirmed, holding at the full length; once the pump accepts the bolus, the end
+/// notification is scheduled with iOS from the pump's expected delivery end, and both are corrected as delivery
+/// progresses. A bolus that fails or is cancelled withdraws the timer.
 @MainActor final class PrebolusTimerManager: Injectable, SettingsObserver {
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var deviceDataManager: DeviceDataManager!

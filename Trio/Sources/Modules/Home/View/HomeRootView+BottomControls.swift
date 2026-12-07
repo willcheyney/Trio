@@ -550,7 +550,7 @@ extension Home.RootView {
                         .minimumScaleFactor(0.8)
                     }
 
-                    // full-length track behind the shrinking bar, coloured as on the Lock Screen
+                    // full-length track behind the shrinking bar
                     GeometryReader { geo in
                         RoundedRectangle(cornerRadius: 15)
                             .fill(Color.primary.opacity(0.15))
