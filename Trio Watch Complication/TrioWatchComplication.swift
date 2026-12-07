@@ -55,15 +55,15 @@ struct TrioWatchComplicationEntry: TimelineEntry {
     var trendAngle: Double? {
         guard !isStale else { return nil }
         switch trend {
-        case "TripleUp",
-             "DoubleUp",
-             "SingleUp": return -90
+        case "DoubleUp",
+             "SingleUp",
+             "TripleUp": return -90
         case "FortyFiveUp": return -45
         case "Flat": return 0
         case "FortyFiveDown": return 45
-        case "TripleDown",
-             "DoubleDown",
-             "SingleDown": return 90
+        case "DoubleDown",
+             "SingleDown",
+             "TripleDown": return 90
         default: return nil
         }
     }

@@ -280,7 +280,6 @@ extension Settings {
                     )
                     .listRowBackground(Color.chart)
 
-
                     Section(
                         header: Text("Support & Community"),
                         content: {
