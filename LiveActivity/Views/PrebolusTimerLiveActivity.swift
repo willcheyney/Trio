@@ -12,9 +12,9 @@ struct PrebolusTimerLiveActivity: Widget {
     private static let expandedInset: CGFloat = 12
 
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in
-            PrebolusTimerLockScreenView(context: context)
-                .addLiveActivityModifiers(isWatchOS: false)
+        let configuration = ActivityConfiguration(for: PrebolusTimerAttributes.self) { context in
+            PrebolusTimerActivityView(context: context)
+                .addIsWatchOS()
                 .widgetURL(PrebolusTimerLink.url)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -69,6 +69,13 @@ struct PrebolusTimerLiveActivity: Widget {
             }
             .widgetURL(PrebolusTimerLink.url)
             .keylineTint(PrebolusTimerStyle.tint)
+        }
+
+        // Shown in the Apple Watch Smart Stack, as the glucose Live Activity is.
+        if #available(iOS 18.0, *) {
+            return configuration.supplementalActivityFamilies([.small])
+        } else {
+            return configuration
         }
     }
 }
@@ -138,6 +145,40 @@ private struct PrebolusTimerBar: View {
         .background(Color.primary.opacity(0.08))
         .clipShape(Capsule())
         .opacity(context.isFinished ? 0 : 1)
+    }
+}
+
+/// The Lock Screen card on iPhone; on Apple Watch, its rows stacked to fit the narrower screen.
+private struct PrebolusTimerActivityView: View {
+    @Environment(\.isWatchOS) private var isWatchOS
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        if isWatchOS {
+            PrebolusTimerWatchView(context: context)
+                .addLiveActivityModifiers(isWatchOS: true)
+        } else {
+            PrebolusTimerLockScreenView(context: context)
+                .addLiveActivityModifiers(isWatchOS: false)
+        }
+    }
+}
+
+private struct PrebolusTimerWatchView: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "timer")
+                    .font(.title3)
+                    .foregroundStyle(PrebolusTimerStyle.tint)
+                PrebolusTimerCountdownText(context: context)
+                    .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+            }
+            PrebolusTimerSubtitle(context: context)
+            PrebolusTimerBar(context: context)
+        }
     }
 }
 
