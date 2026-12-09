@@ -19,14 +19,8 @@ struct PrebolusTimerLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label {
-                        Text("Pre-bolus", comment: "Dynamic Island label for the pre-bolus timer")
-                    } icon: {
-                        Image(systemName: "timer")
-                    }
-                    .font(.subheadline).fontWeight(.semibold)
-                    .foregroundStyle(PrebolusTimerStyle.tint)
-                    .padding(.leading, Self.expandedInset)
+                    PrebolusTimerTitle(context: context)
+                        .padding(.leading, Self.expandedInset)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     PrebolusTimerCountdownText(context: context)
@@ -35,11 +29,8 @@ struct PrebolusTimerLiveActivity: Widget {
                         .padding(.trailing, Self.expandedInset)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        PrebolusTimerSubtitle(context: context)
-                        PrebolusTimerBar(context: context)
-                    }
-                    .padding(.horizontal, Self.expandedInset)
+                    PrebolusTimerBar(context: context)
+                        .padding(.horizontal, Self.expandedInset)
                 }
             } compactLeading: {
                 Image(systemName: "timer")
@@ -96,6 +87,30 @@ private struct PrebolusTimerCountdownText: View {
             Text(timerInterval: context.state.startDate ... context.state.endDate, countsDown: true)
                 .monospacedDigit()
         }
+    }
+}
+
+/// "20 min pre-bolus timer" beside the timer icon; "Pre-bolus timer finished" once finished.
+private struct PrebolusTimerTitle: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
+        Label {
+            if context.isFinished {
+                Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
+            } else {
+                Text(
+                    "\(context.attributes.durationMinutes) min pre-bolus timer",
+                    comment: "Pre-bolus timer Live Activity title; the placeholder is the timer length in minutes"
+                )
+            }
+        } icon: {
+            Image(systemName: "timer")
+        }
+        .font(.subheadline).fontWeight(.semibold)
+        .foregroundStyle(PrebolusTimerStyle.tint)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 }
 
@@ -188,18 +203,18 @@ private struct PrebolusTimerLockScreenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "timer")
-                    .font(.title3)
-                    .foregroundStyle(PrebolusTimerStyle.tint)
+                PrebolusTimerTitle(context: context)
+                Spacer(minLength: 0)
                 // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
                 // renderer, so hidden text of the same width sets its width instead.
                 Text(verbatim: context.state.showsTwoMinuteDigits(isStale: context.isStale) ? "00:00" : "0:00")
                     .monospacedDigit()
                     .hidden()
-                    .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }
+                    .overlay(alignment: .trailing) {
+                        PrebolusTimerCountdownText(context: context)
+                            .multilineTextAlignment(.trailing)
+                    }
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
-                PrebolusTimerSubtitle(context: context)
-                Spacer(minLength: 0)
             }
             PrebolusTimerBar(context: context)
         }
