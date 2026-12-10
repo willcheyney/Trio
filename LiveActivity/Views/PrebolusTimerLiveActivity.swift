@@ -105,7 +105,8 @@ private struct PrebolusTimerTitle: View {
     }
 }
 
-/// "remaining of 15 min", with "remaining" heavier, as on the Home card.
+/// "Remaining of 15 min pre-bolus timer", with "Remaining" heavier, as on the Home card. It starts its own line, so
+/// it is capitalised, unlike the Home card's, which follows the countdown.
 private struct PrebolusTimerSubtitle: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
 
@@ -115,7 +116,8 @@ private struct PrebolusTimerSubtitle: View {
                 Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
                     .fontWeight(.semibold)
             } else {
-                Text("remaining", comment: "Pre-bolus timer card").fontWeight(.semibold)
+                Text("Remaining", comment: "Pre-bolus timer Live Activity, starting the line below the countdown")
+                    .fontWeight(.semibold)
                     + Text(" ")
                     + Text(
                         "of \(context.attributes.durationMinutes) min pre-bolus timer",
