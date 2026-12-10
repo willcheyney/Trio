@@ -7,7 +7,7 @@ import WidgetKit
 /// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the timer ends the
 /// activity reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
 struct PrebolusTimerLiveActivity: Widget {
-    /// The expanded Dynamic Island clips its bottom corners; this keeps the bar's ends clear of them, and the rows
+    /// The expanded Dynamic Island clips its bottom corners; this keeps the bar's ends clear of them, and the row
     /// above aligned with it.
     private static let expandedInset: CGFloat = 12
 
@@ -18,18 +18,9 @@ struct PrebolusTimerLiveActivity: Widget {
                 .widgetURL(PrebolusTimerLink.url)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    PrebolusTimerTitle(context: context)
-                        .padding(.leading, Self.expandedInset)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    PrebolusTimerCountdownText(context: context)
-                        .font(.title2).fontWeight(.bold).fontDesign(.rounded)
-                        .multilineTextAlignment(.trailing)
-                        .padding(.trailing, Self.expandedInset)
-                }
+                // Below the camera, where the title and countdown have the island's full width
                 DynamicIslandExpandedRegion(.bottom) {
-                    PrebolusTimerBar(context: context)
+                    PrebolusTimerCard(context: context)
                         .padding(.horizontal, Self.expandedInset)
                 }
             } compactLeading: {
@@ -107,7 +98,7 @@ private struct PrebolusTimerTitle: View {
         } icon: {
             Image(systemName: "timer")
         }
-        .font(.subheadline).fontWeight(.semibold)
+        .font(.headline)
         .foregroundStyle(PrebolusTimerStyle.tint)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -201,6 +192,18 @@ private struct PrebolusTimerLockScreenView: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
 
     var body: some View {
+        PrebolusTimerCard(context: context)
+            // The countdown's line leaves about 6 pt above its digits, so the digits sit about 20 pt below the top
+            // edge, as a notification's title does. Match that space below the bar.
+            .padding(.bottom, 6)
+    }
+}
+
+/// The title and countdown over the bar, on the Lock Screen and in the expanded Dynamic Island.
+private struct PrebolusTimerCard: View {
+    let context: ActivityViewContext<PrebolusTimerAttributes>
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 PrebolusTimerTitle(context: context)
@@ -218,8 +221,5 @@ private struct PrebolusTimerLockScreenView: View {
             }
             PrebolusTimerBar(context: context)
         }
-        // The countdown's line leaves about 6 pt above its digits, so the digits sit about 20 pt below the top edge,
-        // as a notification's title does. Match that space below the bar.
-        .padding(.bottom, 6)
     }
 }
