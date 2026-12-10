@@ -7,7 +7,7 @@ import WidgetKit
 /// iOS draws the countdown from the end date, so it keeps running while Trio is suspended. Once the timer ends the
 /// activity reads "finished" until Trio ends it. Tapping opens Trio on the Home tab.
 struct PrebolusTimerLiveActivity: Widget {
-    /// The expanded Dynamic Island clips its bottom corners; this keeps the bar's ends clear of them, and the row
+    /// The expanded Dynamic Island clips its bottom corners; this keeps the bar's ends clear of them, and the rows
     /// above aligned with it.
     private static let expandedInset: CGFloat = 12
 
@@ -18,10 +18,28 @@ struct PrebolusTimerLiveActivity: Widget {
                 .widgetURL(PrebolusTimerLink.url)
         } dynamicIsland: { context in
             DynamicIsland {
-                // Below the camera, where the title and countdown have the island's full width
+                DynamicIslandExpandedRegion(.leading) {
+                    Label {
+                        Text("Pre-bolus", comment: "Dynamic Island label for the pre-bolus timer")
+                    } icon: {
+                        Image(systemName: "timer")
+                    }
+                    .font(.subheadline).fontWeight(.semibold)
+                    .foregroundStyle(PrebolusTimerStyle.tint)
+                    .padding(.leading, Self.expandedInset)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    PrebolusTimerCountdownText(context: context)
+                        .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.trailing, Self.expandedInset)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    PrebolusTimerCard(context: context)
-                        .padding(.horizontal, Self.expandedInset)
+                    VStack(alignment: .leading, spacing: 6) {
+                        PrebolusTimerSubtitle(context: context, startsLine: true)
+                        PrebolusTimerBar(context: context)
+                    }
+                    .padding(.horizontal, Self.expandedInset)
                 }
             } compactLeading: {
                 Image(systemName: "timer")
@@ -81,34 +99,11 @@ private struct PrebolusTimerCountdownText: View {
     }
 }
 
-/// "20 min pre-bolus timer" beside the timer icon; "Pre-bolus timer finished" once finished.
-private struct PrebolusTimerTitle: View {
-    let context: ActivityViewContext<PrebolusTimerAttributes>
-
-    var body: some View {
-        Label {
-            if context.isFinished {
-                Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
-            } else {
-                Text(
-                    "\(context.attributes.durationMinutes) min pre-bolus timer",
-                    comment: "Pre-bolus timer Live Activity title; the placeholder is the timer length in minutes"
-                )
-            }
-        } icon: {
-            Image(systemName: "timer")
-        }
-        .font(.headline)
-        .foregroundStyle(PrebolusTimerStyle.tint)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-    }
-}
-
-/// "Remaining of 15 min pre-bolus timer", with "Remaining" heavier, as on the Home card. It starts its own line, so
-/// it is capitalised, unlike the Home card's, which follows the countdown.
+/// "remaining of 15 min pre-bolus timer", with "remaining" heavier, as on the Home card. Capitalised when it starts
+/// a line rather than following the countdown.
 private struct PrebolusTimerSubtitle: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
+    var startsLine = false
 
     var body: some View {
         Group {
@@ -116,13 +111,17 @@ private struct PrebolusTimerSubtitle: View {
                 Text("Pre-bolus timer finished", comment: "Live Activity once the pre-bolus timer has ended")
                     .fontWeight(.semibold)
             } else {
-                Text("Remaining", comment: "Pre-bolus timer Live Activity, starting the line below the countdown")
-                    .fontWeight(.semibold)
-                    + Text(" ")
-                    + Text(
-                        "of \(context.attributes.durationMinutes) min pre-bolus timer",
-                        comment: "Pre-bolus timer card: the timer length after 'remaining'"
-                    )
+                (
+                    startsLine
+                        ? Text("Remaining", comment: "Pre-bolus timer Live Activity, starting the line below the countdown")
+                        : Text("remaining", comment: "Pre-bolus timer card")
+                )
+                .fontWeight(.semibold)
+                + Text(" ")
+                + Text(
+                    "of \(context.attributes.durationMinutes) min pre-bolus timer",
+                    comment: "Pre-bolus timer card: the timer length after 'remaining'"
+                )
             }
         }
         .font(.subheadline)
@@ -184,7 +183,7 @@ private struct PrebolusTimerWatchView: View {
                 PrebolusTimerCountdownText(context: context)
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
             }
-            PrebolusTimerSubtitle(context: context)
+            PrebolusTimerSubtitle(context: context, startsLine: true)
             PrebolusTimerBar(context: context)
         }
     }
@@ -194,34 +193,25 @@ private struct PrebolusTimerLockScreenView: View {
     let context: ActivityViewContext<PrebolusTimerAttributes>
 
     var body: some View {
-        PrebolusTimerCard(context: context)
-            // The countdown's line leaves about 6 pt above its digits, so the digits sit about 20 pt below the top
-            // edge, as a notification's title does. Match that space below the bar.
-            .padding(.bottom, 6)
-    }
-}
-
-/// The title and countdown over the bar, on the Lock Screen and in the expanded Dynamic Island.
-private struct PrebolusTimerCard: View {
-    let context: ActivityViewContext<PrebolusTimerAttributes>
-
-    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                PrebolusTimerTitle(context: context)
-                Spacer(minLength: 0)
+                Image(systemName: "timer")
+                    .font(.title3)
+                    .foregroundStyle(PrebolusTimerStyle.tint)
                 // A live countdown fills the row, and .fixedSize() on it next to the live bar crashes the iOS 27
                 // renderer, so hidden text of the same width sets its width instead.
                 Text(verbatim: context.state.showsTwoMinuteDigits(isStale: context.isStale) ? "00:00" : "0:00")
                     .monospacedDigit()
                     .hidden()
-                    .overlay(alignment: .trailing) {
-                        PrebolusTimerCountdownText(context: context)
-                            .multilineTextAlignment(.trailing)
-                    }
+                    .overlay(alignment: .leading) { PrebolusTimerCountdownText(context: context) }
                     .font(.title2).fontWeight(.bold).fontDesign(.rounded)
+                PrebolusTimerSubtitle(context: context)
+                Spacer(minLength: 0)
             }
             PrebolusTimerBar(context: context)
         }
+        // The countdown's line leaves about 6 pt above its digits, so the digits sit about 20 pt below the top edge,
+        // as a notification's title does. Match that space below the bar.
+        .padding(.bottom, 6)
     }
 }
