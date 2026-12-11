@@ -24,7 +24,10 @@ struct PrebolusTimerLiveActivity: Widget {
                     } icon: {
                         Image(systemName: "timer")
                     }
-                    .font(.subheadline).fontWeight(.semibold)
+                    // Beside the camera there's little width, so the label shrinks to fit rather than being cut off
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(PrebolusTimerStyle.tint)
                     .padding(.leading, Self.expandedInset)
                 }
@@ -35,7 +38,7 @@ struct PrebolusTimerLiveActivity: Widget {
                         .padding(.trailing, Self.expandedInset)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 10) {
                         PrebolusTimerSubtitle(context: context, startsLine: true)
                         PrebolusTimerBar(context: context)
                     }
