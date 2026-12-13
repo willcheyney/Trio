@@ -35,22 +35,7 @@ struct GlucoseTrendView: View {
         }
     }
 
-    var circleSize: CGFloat {
-        switch state.deviceType {
-        case .watch40mm:
-            return 82
-        case .watch41mm,
-             .watch42mm:
-            return 86
-        case .watch44mm:
-            return 96
-        case .unknown,
-             .watch45mm:
-            return 103
-        case .watch49mm:
-            return 105
-        }
-    }
+    var circleSize: CGFloat { state.deviceType.bobbleDiameter }
 
     var lineWidth: CGFloat {
         switch state.deviceType {

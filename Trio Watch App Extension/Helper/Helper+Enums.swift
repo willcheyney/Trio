@@ -41,6 +41,24 @@ enum WatchSize {
     case watch49mm
     case unknown
 
+    /// The glucose bobble's diameter; the timer page's ring matches it.
+    var bobbleDiameter: CGFloat {
+        switch self {
+        case .watch40mm:
+            return 82
+        case .watch41mm,
+             .watch42mm:
+            return 86
+        case .watch44mm:
+            return 96
+        case .unknown,
+             .watch45mm:
+            return 103
+        case .watch49mm:
+            return 105
+        }
+    }
+
     static var current: WatchSize {
         let bounds = WKInterfaceDevice.current().screenBounds
 

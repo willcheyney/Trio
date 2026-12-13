@@ -60,6 +60,15 @@ import WidgetKit
     var forecastConeMax: [Double] = []
     var forecastLines: [String: [Double]] = [:] // "iob" / "cob" / "uam" / "zt" -> values
 
+    // Pre-bolus timer and alert snooze, as the phone last reported them
+    var prebolusTimer: PrebolusTimerRun? {
+        didSet { schedulePrebolusTimerExpiry() }
+    }
+
+    var alertsSnoozedUntil: Date = .distantPast
+    /// Drops the timer at its end, in case the phone is asleep then and can't say it has finished.
+    @ObservationIgnored private var prebolusTimerExpiry: DispatchWorkItem?
+
     // Acknowlegement handling
     var showCommsAnimation: Bool = false
     var showAcknowledgmentBanner: Bool = false
@@ -416,6 +425,18 @@ import WidgetKit
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: workItem)
     }
 
+    private func schedulePrebolusTimerExpiry() {
+        prebolusTimerExpiry?.cancel()
+        // until delivery is confirmed the end date is only an estimate, and the countdown holds
+        guard let run = prebolusTimer, run.deliveryConfirmed else { return }
+        let expiry = DispatchWorkItem { [weak self] in
+            guard let self, self.prebolusTimer == run else { return }
+            self.prebolusTimer = nil
+        }
+        prebolusTimerExpiry = expiry
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(run.endDate.timeIntervalSinceNow, 0), execute: expiry)
+    }
+
     /// Applies all pending data to the watch state in one shot
     private func finalizePendingData() {
         guard !pendingData.isEmpty else {
@@ -627,6 +648,15 @@ import WidgetKit
 
         if let iob = message[WatchMessageKeys.iob] as? String {
             self.iob = iob
+        }
+
+        // empty when no timer runs
+        if let timerData = message[WatchMessageKeys.prebolusTimer] as? Data {
+            prebolusTimer = try? JSONDecoder().decode(PrebolusTimerRun.self, from: timerData)
+        }
+
+        if let snoozedUntil = message[WatchMessageKeys.alertsSnoozedUntil] as? TimeInterval {
+            alertsSnoozedUntil = Date(timeIntervalSince1970: snoozedUntil)
         }
 
         if let cob = message[WatchMessageKeys.cob] as? String {

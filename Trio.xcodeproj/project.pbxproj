@@ -418,6 +418,8 @@
 		FB1A00000000000000000B03 /* PrebolusTimerAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B01 /* PrebolusTimerAttributes.swift */; };
 		FB1A00000000000000000B05 /* PrebolusTimerManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B04 /* PrebolusTimerManager.swift */; };
 		FB1A00000000000000000B07 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
+		FB1A00000000000000000B10 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
+		FB1A00000000000000000B11 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
 		FB1A00000000000000000B09 /* PrebolusTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B08 /* PrebolusTimerTests.swift */; };
 		6EADD581738D64431902AC0A /* (null) in Sources */ = {isa = PBXBuildFile; };
 		71D44AAB2CA5F5EA0036EE9E /* AlertPermissionsChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D44AAA2CA5F5EA0036EE9E /* AlertPermissionsChecker.swift */; };
@@ -861,6 +863,8 @@
 		DD7E1E300000000000000014 /* TelemetryAttestor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7E1E300000000000000013 /* TelemetryAttestor.swift */; };
 		DD7E1E300000000000000016 /* CrashReportingGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7E1E300000000000000015 /* CrashReportingGate.swift */; };
 		DD8262CB2D289297009F6F62 /* BolusConfirmationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8262CA2D289297009F6F62 /* BolusConfirmationView.swift */; };
+		312AF30FC9ABD7C6184A8EFA /* AlertSnoozeWatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A567A5C1489BFA12E84F3267 /* AlertSnoozeWatchView.swift */; };
+		CDE44916105F6E077A304ED2 /* PrebolusTimerWatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F17DE415B8459B5E0F48555 /* PrebolusTimerWatchView.swift */; };
 		DD82D4B82DCAB2BA00BAFC77 /* PropertyPersistentFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD82D4B72DCAB2BA00BAFC77 /* PropertyPersistentFlags.swift */; };
 		DD868FD82E381A54005D3308 /* APNSJWTClaims.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD868FD72E381A54005D3308 /* APNSJWTClaims.swift */; };
 		DD88C8E22C50420800F2D558 /* DefinitionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD88C8E12C50420800F2D558 /* DefinitionRow.swift */; };
@@ -1957,6 +1961,8 @@
 		DD7E1E300000000000000013 /* TelemetryAttestor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryAttestor.swift; sourceTree = "<group>"; };
 		DD7E1E300000000000000015 /* CrashReportingGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReportingGate.swift; sourceTree = "<group>"; };
 		DD8262CA2D289297009F6F62 /* BolusConfirmationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BolusConfirmationView.swift; sourceTree = "<group>"; };
+		A567A5C1489BFA12E84F3267 /* AlertSnoozeWatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertSnoozeWatchView.swift; sourceTree = "<group>"; };
+		9F17DE415B8459B5E0F48555 /* PrebolusTimerWatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrebolusTimerWatchView.swift; sourceTree = "<group>"; };
 		DD82D4B72DCAB2BA00BAFC77 /* PropertyPersistentFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PropertyPersistentFlags.swift; sourceTree = "<group>"; };
 		DD868FD72E381A54005D3308 /* APNSJWTClaims.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APNSJWTClaims.swift; sourceTree = "<group>"; };
 		DD88C8E12C50420800F2D558 /* DefinitionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefinitionRow.swift; sourceTree = "<group>"; };
@@ -3958,6 +3964,8 @@
 				DD09D5C82D29F3D0000D82C9 /* AcknowledgementPendingView.swift */,
 				BD04ECCD2D299522008C5FEB /* BolusProgressOverlay.swift */,
 				DD8262CA2D289297009F6F62 /* BolusConfirmationView.swift */,
+				A567A5C1489BFA12E84F3267 /* AlertSnoozeWatchView.swift */,
+				9F17DE415B8459B5E0F48555 /* PrebolusTimerWatchView.swift */,
 				BDA25F212D26D62200035F34 /* BolusInputView.swift */,
 				BDA25F1F2D26D5FB00035F34 /* CarbsInputView.swift */,
 				BDA25F1D2D26D5D800035F34 /* GlucoseChartView.swift */,
@@ -6104,6 +6112,7 @@
 				6BCF84DE2B16843A003AD46E /* LiveActitiyAttributes.swift in Sources */,
 				D0A1E7C0000000000000A003 /* GlucoseWidgetSnapshot.swift in Sources */,
 				FB1A00000000000000000B03 /* PrebolusTimerAttributes.swift in Sources */,
+				FB1A00000000000000000B10 /* PrebolusTimerModels.swift in Sources */,
 				DDCEBF5B2CC1B76400DF4C36 /* LiveActivity+Helper.swift in Sources */,
 				6B1A8D1E2B14D91600E76752 /* LiveActivityBundle.swift in Sources */,
 				6B1A8D202B14D91600E76752 /* LiveActivity.swift in Sources */,
@@ -6139,7 +6148,10 @@
 				DD246F062D2836AA0027DDE0 /* GlucoseTrendView.swift in Sources */,
 				BD432CA22D2F4E4000D1EB79 /* WatchMessageKeys.swift in Sources */,
 				C2BA6B9A2F7593C300348E6A /* NotificationIdentifiers.swift in Sources */,
+				FB1A00000000000000000B11 /* PrebolusTimerModels.swift in Sources */,
 				DD8262CB2D289297009F6F62 /* BolusConfirmationView.swift in Sources */,
+				312AF30FC9ABD7C6184A8EFA /* AlertSnoozeWatchView.swift in Sources */,
+				CDE44916105F6E077A304ED2 /* PrebolusTimerWatchView.swift in Sources */,
 				BD54A9712D281A8100F9C1EE /* TempTargetPresetsView.swift in Sources */,
 				DD3A3CE92D29C97800AE478E /* Helper+ButtonStyles.swift in Sources */,
 				BDAE40002D372BAD009C12B1 /* WatchState+Requests.swift in Sources */,

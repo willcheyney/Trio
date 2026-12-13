@@ -1,4 +1,12 @@
 import Foundation
+import SwiftUI
+
+// Compiled into the app, its widget extension and the watch app.
+
+enum PrebolusTimerStyle {
+    /// The middle stop of the bolus progress bar's gradient.
+    static let tint = Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765)
+}
 
 /// Where the meal bolus came from, as written in the Nightscout log.
 enum PrebolusTimerSource: String, Codable {

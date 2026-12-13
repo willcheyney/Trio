@@ -247,6 +247,40 @@ extension WatchState {
         }
     }
 
+    /// Snoozes every Trio alert for `minutes`, or ends the snooze with 0. Queued for the phone when it can't be
+    /// reached now, as the notification snooze actions are.
+    func sendSnoozeRequest(minutes: Int) {
+        guard let session else { return }
+        alertsSnoozedUntil = minutes > 0 ? Date().addingTimeInterval(TimeInterval(minutes * 60)) : .distantPast
+
+        let message: [String: Any] = [WatchMessageKeys.snoozeDuration: minutes]
+        guard session.isReachable, session.activationState == .activated else {
+            session.transferUserInfo(message)
+            return
+        }
+        session.sendMessage(message, replyHandler: nil) { _ in
+            session.transferUserInfo(message)
+        }
+    }
+
+    /// Cancels the running pre-bolus timer. Sent only while the phone is reachable: a cancel delivered later could
+    /// end a newer timer.
+    func sendCancelPrebolusTimerRequest() {
+        guard let session, session.isReachable else {
+            Task {
+                await WatchLogger.shared.log("⌚️ Cancel pre-bolus timer request aborted: session unreachable")
+            }
+            return
+        }
+        prebolusTimer = nil
+
+        session.sendMessage([WatchMessageKeys.cancelPrebolusTimer: true], replyHandler: nil) { error in
+            Task {
+                await WatchLogger.shared.log("⌚️ Error sending cancel pre-bolus timer request: \(error)")
+            }
+        }
+    }
+
     func requestWatchStateUpdate() {
         guard let session = session else {
             Task {

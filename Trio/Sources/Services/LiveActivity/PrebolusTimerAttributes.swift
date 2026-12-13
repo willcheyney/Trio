@@ -39,11 +39,6 @@ struct PrebolusTimerAttributes: ActivityAttributes {
     let durationMinutes: Int
 }
 
-enum PrebolusTimerStyle {
-    /// The middle stop of the bolus progress bar's gradient.
-    static let tint = Color(red: 0.4862745098, green: 0.5450980392, blue: 0.9529411765)
-}
-
 /// Opens Trio on the Home tab.
 enum PrebolusTimerLink {
     static let host = "prebolus-timer"

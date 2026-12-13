@@ -62,6 +62,11 @@ enum WatchMessageKeys {
     // Notification Actions
     static let snoozeDuration = "snoozeDuration"
 
+    // Pre-bolus timer and alert snooze
+    static let prebolusTimer = "prebolusTimer"
+    static let alertsSnoozedUntil = "alertsSnoozedUntil"
+    static let cancelPrebolusTimer = "cancelPrebolusTimer"
+
     // Forecast
     static let showForecastWatch = "showForecastWatch"
     static let isForecastCone = "isForecastCone"

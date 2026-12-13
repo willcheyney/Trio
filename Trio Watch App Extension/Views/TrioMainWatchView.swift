@@ -53,6 +53,10 @@ struct TrioMainWatchView: View {
         isAdjustmentActive(for: state.overridePresets) { $0.isEnabled }
     }
 
+    /// Pages after the chart: the timer's only while one runs, so the snooze page moves up when it ends.
+    private var timerPageTag: Int? { state.prebolusTimer == nil ? nil : 2 }
+    private var snoozePageTag: Int { timerPageTag == nil ? 2 : 3 }
+
     private var trioBackgroundColor = LinearGradient(
         gradient: Gradient(colors: [Color.bgDarkBlue, Color.bgDarkerDarkBlue]),
         startPoint: .top,
@@ -93,6 +97,16 @@ struct TrioMainWatchView: View {
                     glucoseValues: state.glucoseValues
                 )
                 .tag(1)
+
+                // Page 3: Pre-bolus timer, while one runs
+                if let run = state.prebolusTimer, let timerPageTag {
+                    PrebolusTimerWatchView(state: state, run: run)
+                        .tag(timerPageTag)
+                }
+
+                // Page 4 (3 without a timer): Alert snooze
+                AlertSnoozeWatchView(state: state)
+                    .tag(snoozePageTag)
             }
             .onAppear {
                 /// Hard reset variables when main view appears
@@ -102,7 +116,16 @@ struct TrioMainWatchView: View {
             }
             .background(trioBackgroundColor)
             .tabViewStyle(.verticalPage)
-            .digitalCrownRotation($currentPage.doubleBinding(), from: 0, through: 1, by: 1)
+            .digitalCrownRotation($currentPage.doubleBinding(), from: 0, through: Double(snoozePageTag), by: 1)
+            // keep the page in view when the timer page comes or goes before it
+            .onChange(of: timerPageTag) { oldTag, newTag in
+                guard currentPage >= 2 else { return }
+                if oldTag == nil, newTag != nil {
+                    currentPage += 1
+                } else if oldTag != nil, newTag == nil, currentPage == 3 {
+                    currentPage = 2
+                }
+            }
             .onChange(of: state.trend) { _, newTrend in
                 withAnimation {
                     updateRotation(for: newTrend)

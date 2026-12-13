@@ -31,6 +31,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var bolusCalculationManager: BolusCalculationManager!
     @Injected() private var iobService: IOBService!
     @Injected() private var notificationsManager: UserNotificationsManager!
+    @Injected() private var trioAlertManager: TrioAlertManager!
     @Injected() private var keychain: Keychain!
 
     private var units: GlucoseUnits = .mgdL
@@ -63,6 +64,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
         broadcaster.register(SettingsObserver.self, observer: self)
         broadcaster.register(PumpSettingsObserver.self, observer: self)
+        broadcaster.register(SnoozeObserver.self, observer: self)
 
         // Observer for OrefDetermination and adjustments
         coreDataPublisher =
@@ -99,6 +101,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                     await self.sendDataToWatch(state)
                 }
             }
+            .store(in: &subscriptions)
+
+        prebolusTimer.runSubject
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.sendLiveStatusChange() }
             .store(in: &subscriptions)
 
         registerHandlers()
@@ -563,7 +572,10 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchMessageKeys.confirmBolusFaster: state.confirmBolusFaster,
             WatchMessageKeys.units: state.units.rawValue,
             WatchMessageKeys.showForecastWatch: state.showForecast,
-            WatchMessageKeys.isForecastCone: state.isForecastCone
+            WatchMessageKeys.isForecastCone: state.isForecastCone,
+            // always sent, empty when no timer runs, so the watch drops a finished or cancelled one
+            WatchMessageKeys.prebolusTimer: state.prebolusTimer.flatMap { try? JSONEncoder().encode($0) } ?? Data(),
+            WatchMessageKeys.alertsSnoozedUntil: state.alertsSnoozedUntil.timeIntervalSince1970
         ]
 
         var forecastData: [String: Any] = [
@@ -608,6 +620,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         // tick has bumped the build-time date.
         var state = state
         state.date = Date()
+        addLiveStatus(to: &state)
 
         let message: [String: Any] = watchStateToDictionary(from: state)
 
@@ -622,6 +635,21 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             debug(.watchManager, "📤 Transferred new WatchState snapshot via userInfo")
         }
         WatchStateSnapshot.saveLatestDateToDisk(state.date)
+    }
+
+    /// The pre-bolus timer and alert snooze, read when a state is sent so every state the watch gets is current.
+    @MainActor private func addLiveStatus(to state: inout WatchState) {
+        state.prebolusTimer = prebolusTimer.run
+        state.alertsSnoozedUntil = trioAlertManager.muter.endsAt ?? .distantPast
+    }
+
+    /// Sends the watch a timer or snooze change, queued for later if the watch app isn't open.
+    private func sendLiveStatusChange() {
+        guard let session, session.isPaired, session.isWatchAppInstalled else { return }
+        Task {
+            let state = await self.buildWatchState(requiresReachableWatch: false)
+            await self.sendDataToWatch(state)
+        }
     }
 
     func sendAcknowledgment(toWatch success: Bool, message: String = "", ackCode: AcknowledgmentCode) {
@@ -722,6 +750,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             }
             var state = await self.buildWatchState(requiresReachableWatch: false)
             state.date = Date()
+            self.addLiveStatus(to: &state)
             self.updateComplicationContext()
             replyHandler([WatchMessageKeys.watchState: self.watchStateToDictionary(from: state)])
         }
@@ -753,6 +782,10 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             if let snoozeMinutes = message[WatchMessageKeys.snoozeDuration] as? Int {
                 debug(.watchManager, "📱 Received snooze request from watch: \(snoozeMinutes) minutes")
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
+                return
+            } else if message[WatchMessageKeys.cancelPrebolusTimer] as? Bool == true {
+                debug(.watchManager, "📱 Received cancel pre-bolus timer request from watch")
+                self.prebolusTimer.cancel()
                 return
             } else if let bolusAmount = message[WatchMessageKeys.bolus] as? Double,
                       message[WatchMessageKeys.carbs] == nil,
@@ -1170,6 +1203,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 }
 
 // TODO: - is there a better approach than setting up the watch state every time a setting has changed?
+extension BaseWatchManager: SnoozeObserver {
+    @MainActor func snoozeDidChange(_: Date) {
+        sendLiveStatusChange()
+    }
+}
+
 extension BaseWatchManager: SettingsObserver, PumpSettingsObserver {
     // to update maxBolus
     func pumpSettingsDidChange(_: PumpSettings) {
