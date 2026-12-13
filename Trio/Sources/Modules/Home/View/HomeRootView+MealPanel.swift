@@ -146,6 +146,7 @@ extension Home.RootView {
                 // sideways the row tops a chart-only screen: the rate replaces the alarms bell
                 if isLandscapeChart {
                     basalRatePill
+                        .padding(.trailing, trailingCornerClearance)
                 } else {
                     alarmsPill
                 }

@@ -71,16 +71,27 @@ extension Home {
         /// A phone on its side: Home shows only the meal row and the chart, full screen.
         var isLandscapeChart: Bool { verticalSizeClass == .compact }
 
+        /// The side the camera is on while the landscape chart shows, in layout terms.
+        var landscapeCameraEdge: HorizontalEdge? {
+            guard isLandscapeChart, let side = cameraSide.side else { return nil }
+            let isLeft = side == .left
+            return isLeft == (layoutDirection == .leftToRight) ? .leading : .trailing
+        }
+
         /// The landscape chart sets its own bottom margin and runs out to the side without the camera.
         var landscapeChartBleedEdges: Edge.Set {
             guard isLandscapeChart else { return [] }
-            let leftEdge: Edge.Set = layoutDirection == .leftToRight ? .leading : .trailing
-            let rightEdge: Edge.Set = layoutDirection == .leftToRight ? .trailing : .leading
-            switch cameraSide.side {
-            case .left: return [.bottom, rightEdge]
-            case .right: return [.bottom, leftEdge]
+            switch landscapeCameraEdge {
+            case .leading: return [.bottom, .trailing]
+            case .trailing: return [.bottom, .leading]
             case nil: return .bottom
             }
+        }
+
+        /// Extra inset for the controls at the trailing end when it runs to the screen edge,
+        /// where the rounded corner would otherwise clip them.
+        var trailingCornerClearance: CGFloat {
+            landscapeChartBleedEdges.contains(.trailing) ? HomeLayout.landscapeCornerClearance : 0
         }
 
         var historySFSymbol: String {
@@ -110,6 +121,7 @@ extension Home {
                     displayYgridLines: state.displayYgridLines,
                     thresholdLines: state.thresholdLines,
                     state: state,
+                    fadedEdge: landscapeCameraEdge,
                     selection: $chartSelection
                 )
             }
@@ -125,7 +137,7 @@ extension Home {
                 if !isLandscapeChart {
                     basalRatePill
                         .frame(height: chartHeight * 0.10)
-                        .padding(.trailing, 16)
+                        .padding(.trailing, 16 + trailingCornerClearance)
                 }
             }
         }
@@ -205,8 +217,8 @@ extension Home {
             .buttonStyle(.plain)
             .contentShape(Circle())
             .padding(.bottom, 6)
-            // same trailing inset as the alarm bell in the meal row
-            .padding(.trailing, 16)
+            // same trailing inset as the alarm bell and rate pill in the meal row
+            .padding(.trailing, 16 + trailingCornerClearance)
         }
 
         @ViewBuilder func mainViewElements(_ geo: GeometryProxy) -> some View {
