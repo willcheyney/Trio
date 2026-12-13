@@ -10,6 +10,7 @@ extension Home {
 
         @Environment(\.managedObjectContext) var moc
         @Environment(\.colorScheme) var colorScheme
+        @Environment(\.verticalSizeClass) var verticalSizeClass
         @Environment(AppState.self) var appState
 
         @State var state = StateModel()
@@ -65,6 +66,9 @@ extension Home {
             fetchLimit: 1
         )) var latestTempTarget: FetchedResults<TempTargetStored>
 
+        /// A phone on its side: Home shows only the meal row and the chart, full screen.
+        var isLandscapeChart: Bool { verticalSizeClass == .compact }
+
         var historySFSymbol: String {
             if #available(iOS 17.0, *) {
                 return "book.pages"
@@ -75,10 +79,10 @@ extension Home {
 
         @ViewBuilder func mainChart(geo: GeometryProxy) -> some View {
             // the chart is the only flexible zone: it takes what the fixed slots leave over
-            let chartHeight = max(
-                geo.size.height - HomeLayout.headerHeight - HomeLayout.mealSlotHeight - HomeLayout.bottomZoneHeight,
-                HomeLayout.chartMinHeight
-            )
+            let fixedZonesHeight = isLandscapeChart
+                ? HomeLayout.mealSlotHeight
+                : HomeLayout.headerHeight + HomeLayout.mealSlotHeight + HomeLayout.bottomZoneHeight
+            let chartHeight = max(geo.size.height - fixedZonesHeight, HomeLayout.chartMinHeight)
             ZStack {
                 MainChartView(
                     geo: geo,
@@ -206,7 +210,9 @@ extension Home {
             .overlay(alignment: .top) { pullToRefreshIndicator }
             // safe-area anchor: the tab bar can never cover the bottom controls
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomControls()
+                if !isLandscapeChart {
+                    bottomControls()
+                }
             }
             .background(appState.trioBackgroundColor(for: colorScheme))
             .onReceive(
@@ -224,27 +230,31 @@ extension Home {
 
         @ViewBuilder private func dashboardContent(_ geo: GeometryProxy) -> some View {
             VStack(spacing: 0) {
-                ZStack {
-                    if let apsManager = state.apsManager, let bluetoothManager = apsManager.bluetoothManager,
-                       bluetoothManager.bluetoothAuthorization != .authorized
-                    {
-                        BluetoothRequiredView()
-                    } else {
-                        HStack(alignment: .center, spacing: 0) {
-                            pumpView
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                // Hidden rather than swapped for another layout, so the chart keeps its
+                // identity, and with it the zoom and scroll position, across a rotation.
+                if !isLandscapeChart {
+                    ZStack {
+                        if let apsManager = state.apsManager, let bluetoothManager = apsManager.bluetoothManager,
+                           bluetoothManager.bluetoothAuthorization != .authorized
+                        {
+                            BluetoothRequiredView()
+                        } else {
+                            HStack(alignment: .center, spacing: 0) {
+                                pumpView
+                                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                            glucoseView
-                                .frame(width: 130)
+                                glucoseView
+                                    .frame(width: 130)
 
-                            rightHeaderPanel()
-                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                rightHeaderPanel()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            .padding(.horizontal, 20)
                         }
-                        .padding(.horizontal, 20)
                     }
+                    // fixed slot: header state changes never reflow the zones below
+                    .frame(height: HomeLayout.headerHeight)
                 }
-                // fixed slot: header state changes never reflow the zones below
-                .frame(height: HomeLayout.headerHeight)
 
                 mealPanel()
                     .frame(height: HomeLayout.mealSlotHeight)
@@ -280,6 +290,8 @@ extension Home {
             }
             .navigationTitle("Home")
             .navigationBarHidden(true)
+            .toolbar(isLandscapeChart ? .hidden : .visible, for: .tabBar)
+            .statusBarHidden(isLandscapeChart)
             .blur(radius: state.isLoopStatusPresented ? 3 : 0)
             .sheet(isPresented: $state.isLoopStatusPresented) {
                 LoopStatusView(state: state)
@@ -420,11 +432,13 @@ extension Home {
 
                 // fixed distance from the physical screen bottom; immune to
                 // safe-area changes (keyboard, accessories)
-                GeometryReader { geo in
-                    treatmentButton
-                        .position(x: geo.size.width / 2, y: geo.size.height - 52)
+                if !isLandscapeChart {
+                    GeometryReader { geo in
+                        treatmentButton
+                            .position(x: geo.size.width / 2, y: geo.size.height - 52)
+                    }
+                    .ignoresSafeArea(.all, edges: .bottom)
                 }
-                .ignoresSafeArea(.all, edges: .bottom)
             }
             .ignoresSafeArea(.container, edges: .bottom)
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -498,6 +512,12 @@ extension Home {
                 }
         }
 
+        private func updateLandscapePolicy() {
+            // the treatment tag is a momentary selection by the "+" button, never a real tab
+            guard selectedTab != RootView.treatmentTabTag else { return }
+            InterfaceOrientationPolicy.setHomeAllowsLandscape(selectedTab == 0 && state.landscapeChart)
+        }
+
         private var carbsRequiredBadgeValue: String? {
             guard let carbsRequired = state.enactedAndNonEnactedDeterminations.first?.carbsRequired,
                   state.showCarbsRequiredBadge
@@ -555,7 +575,9 @@ extension Home {
                 }
                 .tint(Color.tabBar)
 
-                treatmentButton
+                if !isLandscapeChart {
+                    treatmentButton
+                }
             }.ignoresSafeArea(.keyboard, edges: .bottom).blur(radius: state.waitForSuggestion ? 8 : 0)
                 .onReceive(Foundation.NotificationCenter.default.publisher(for: .trioOpenHomeTab)) { _ in
                     selectedTab = 0
@@ -575,6 +597,11 @@ extension Home {
                 if state.waitForSuggestion {
                     CustomProgressView(text: String(localized: "Updating IOB...", comment: "Progress text when updating IOB"))
                 }
+            }
+            .onChange(of: selectedTab, initial: true) { updateLandscapePolicy() }
+            .onChange(of: state.landscapeChart) { updateLandscapePolicy() }
+            .onDisappear {
+                InterfaceOrientationPolicy.setHomeAllowsLandscape(false)
             }
             .sheet(isPresented: $showQuickPickTreatmentsPicker) {
                 QuickPickTreatmentsView(

@@ -278,6 +278,7 @@ enum SettingItems {
                 "Show X-Axis Grid Lines",
                 "Show Y-Axis Grid Lines",
                 "Show Low and High Thresholds",
+                "Full-Screen Chart in Landscape",
                 "Low Threshold",
                 "High Threshold",
                 "eA1c/GMI Display Unit",

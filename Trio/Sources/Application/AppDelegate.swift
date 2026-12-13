@@ -22,6 +22,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNoti
         return true
     }
 
+    func application(_: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { InterfaceOrientationPolicy.supportedOrientations(for: window) }
+    }
+
     /// Foreground-transition entry point for telemetry cadence. Re-evaluates
     /// the overdue window every time the user brings Trio to the foreground,
     /// since `scheduleRecurring`'s GCD timer doesn't fire while suspended.

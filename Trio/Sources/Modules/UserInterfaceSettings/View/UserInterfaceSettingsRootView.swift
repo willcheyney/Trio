@@ -206,6 +206,29 @@ extension UserInterfaceSettings {
 
                 SettingInputSection(
                     decimalValue: $decimalPlaceholder,
+                    booleanValue: $state.landscapeChart,
+                    shouldDisplayHint: $shouldDisplayHint,
+                    selectedVerboseHint: Binding(
+                        get: { selectedVerboseHint },
+                        set: {
+                            selectedVerboseHint = $0.map { AnyView($0) }
+                            hintLabel = String(localized: "Full-Screen Chart in Landscape")
+                        }
+                    ),
+                    units: state.units,
+                    type: .boolean,
+                    label: String(localized: "Full-Screen Chart in Landscape"),
+                    miniHint: String(localized: "Turn your iPhone sideways on Home to see only the chart, full screen."),
+                    verboseHint: VStack(alignment: .leading, spacing: 10) {
+                        Text(
+                            "When on, turning your iPhone sideways on the Home tab hides everything except the insulin and carbs on board row and the chart, which fills the screen. Zoom, scroll and press and hold work as usual."
+                        )
+                        Text("Turn it back upright to return to the normal Home view. Other tabs always stay upright.")
+                    }
+                )
+
+                SettingInputSection(
+                    decimalValue: $decimalPlaceholder,
                     booleanValue: $state.rulerMarks,
                     shouldDisplayHint: $shouldDisplayHint,
                     selectedVerboseHint: Binding(

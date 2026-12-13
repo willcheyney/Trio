@@ -790,6 +790,12 @@ extension SettingsExport {
                 addSetting(
                     category: featuresCategory,
                     subcategory: userInterfaceSubcategory,
+                    name: String(localized: "Full-Screen Chart in Landscape"),
+                    value: trioSettings.landscapeChart ? String(localized: "Enabled") : String(localized: "Disabled")
+                )
+                addSetting(
+                    category: featuresCategory,
+                    subcategory: userInterfaceSubcategory,
                     name: String(localized: "Low Threshold"),
                     value: trioSettings
                         .units == .mgdL ? String(describing: trioSettings.low) : String(describing: trioSettings.low.asMmolL),
