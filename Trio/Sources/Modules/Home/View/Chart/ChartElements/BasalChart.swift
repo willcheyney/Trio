@@ -30,6 +30,10 @@ extension MainChartCanvas {
             .onChange(of: state.maxBasal) {
                 calculateBasals()
             }
+            // The profile loads after the chart first appears.
+            .onChange(of: state.basalProfile) {
+                calculateBasals()
+            }
             .frame(width: canvasWidth, height: basalHeight)
             .chartXScale(domain: windowStart ... windowEnd)
             .chartXAxis { mainChartXAxis } // grid lines only; hour labels render once, on the bottom pane
