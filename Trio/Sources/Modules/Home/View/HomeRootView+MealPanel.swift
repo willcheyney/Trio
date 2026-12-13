@@ -140,6 +140,7 @@ extension Home.RootView {
                     )
                         + String(localized: " U", comment: "Insulin unit")
                 ))
+                .padding(.leading, leadingCornerClearance)
 
                 Spacer()
 

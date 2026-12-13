@@ -88,8 +88,12 @@ extension Home {
             }
         }
 
-        /// Extra inset for the controls at the trailing end when it runs to the screen edge,
-        /// where the rounded corner would otherwise clip them.
+        /// Extra inset for what sits at either end when it runs to the screen edge, where the
+        /// rounded corner would otherwise clip it.
+        var leadingCornerClearance: CGFloat {
+            landscapeChartBleedEdges.contains(.leading) ? HomeLayout.landscapeCornerClearance : 0
+        }
+
         var trailingCornerClearance: CGFloat {
             landscapeChartBleedEdges.contains(.trailing) ? HomeLayout.landscapeCornerClearance : 0
         }
