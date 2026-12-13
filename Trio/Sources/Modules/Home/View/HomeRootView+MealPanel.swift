@@ -104,7 +104,7 @@ extension Home.RootView {
         HStack {
             Spacer()
             basalRatePill
-                .padding(.trailing, trailingCornerClearance)
+                .padding(.trailing, landscapeTrailingInset)
         }
         .padding(.horizontal)
         .overlay {

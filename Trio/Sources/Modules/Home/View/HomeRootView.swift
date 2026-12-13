@@ -94,6 +94,11 @@ extension Home {
             landscapeChartBleedEdges.contains(.trailing) ? HomeLayout.landscapeCornerClearance : 0
         }
 
+        /// Trailing inset sideways for the rate pill and legend button, corner clearance included.
+        var landscapeTrailingInset: CGFloat {
+            isLandscapeChart ? HomeLayout.landscapeTrailingInset + trailingCornerClearance : 0
+        }
+
         var historySFSymbol: String {
             if #available(iOS 17.0, *) {
                 return "book.pages"
@@ -217,7 +222,7 @@ extension Home {
             .contentShape(Circle())
             .padding(.bottom, 6)
             // same trailing inset as the alarm bell and rate pill in the meal row
-            .padding(.trailing, 16 + trailingCornerClearance)
+            .padding(.trailing, 16 + landscapeTrailingInset)
         }
 
         @ViewBuilder func mainViewElements(_ geo: GeometryProxy) -> some View {
