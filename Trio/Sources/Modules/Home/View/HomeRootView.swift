@@ -11,6 +11,7 @@ extension Home {
         @Environment(\.managedObjectContext) var moc
         @Environment(\.colorScheme) var colorScheme
         @Environment(\.verticalSizeClass) var verticalSizeClass
+        @Environment(\.layoutDirection) var layoutDirection
         @Environment(AppState.self) var appState
 
         @State var state = StateModel()
@@ -53,6 +54,7 @@ extension Home {
         @State var chartReadoutDeterminationDate: Date? = nil
         /// Whether the readout owns the meal slot. The one thing the fade is keyed on.
         @State var isChartReadoutVisible = false
+        @State var cameraSide = LandscapeCameraSide()
 
         @FetchRequest(fetchRequest: OverrideStored.fetch(
             NSPredicate.lastActiveOverride,
@@ -69,6 +71,18 @@ extension Home {
         /// A phone on its side: Home shows only the meal row and the chart, full screen.
         var isLandscapeChart: Bool { verticalSizeClass == .compact }
 
+        /// The landscape chart sets its own bottom margin and runs out to the side without the camera.
+        var landscapeChartBleedEdges: Edge.Set {
+            guard isLandscapeChart else { return [] }
+            let leftEdge: Edge.Set = layoutDirection == .leftToRight ? .leading : .trailing
+            let rightEdge: Edge.Set = layoutDirection == .leftToRight ? .trailing : .leading
+            switch cameraSide.side {
+            case .left: return [.bottom, rightEdge]
+            case .right: return [.bottom, leftEdge]
+            case nil: return .bottom
+            }
+        }
+
         var historySFSymbol: String {
             if #available(iOS 17.0, *) {
                 return "book.pages"
@@ -80,7 +94,7 @@ extension Home {
         @ViewBuilder func mainChart(geo: GeometryProxy) -> some View {
             // the chart is the only flexible zone: it takes what the fixed slots leave over
             let fixedZonesHeight = isLandscapeChart
-                ? HomeLayout.mealSlotHeight
+                ? HomeLayout.mealSlotHeight + HomeLayout.landscapeChartBottomInset
                 : HomeLayout.headerHeight + HomeLayout.mealSlotHeight + HomeLayout.bottomZoneHeight
             let chartHeight = max(geo.size.height - fixedZonesHeight, HomeLayout.chartMinHeight)
             ZStack {
@@ -266,6 +280,7 @@ extension Home {
 
                 mainChart(geo: geo)
             }
+            .padding(.bottom, isLandscapeChart ? HomeLayout.landscapeChartBottomInset : 0)
             .frame(maxWidth: .infinity)
         }
 
@@ -277,7 +292,9 @@ extension Home {
             }
             // no inline text input here; a stale keyboard inset must never shrink the zone budget
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            .ignoresSafeArea(.container, edges: landscapeChartBleedEdges)
             .onAppear {
+                cameraSide.start()
                 configureView()
                 refreshAlarmsSnooze()
             }

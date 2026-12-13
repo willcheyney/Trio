@@ -1,3 +1,4 @@
+import Observation
 import UIKit
 
 /// The orientations the iPhone app allows at any moment: portrait, plus landscape while the
@@ -25,5 +26,34 @@ import UIKit
             return portrait
         }
         return portrait.union(.landscape)
+    }
+}
+
+/// Which side of the screen the camera is on while the phone is sideways. The safe area keeps
+/// both sides clear of it, so a full-screen view needs this to run to the edge without one.
+@MainActor @Observable final class LandscapeCameraSide {
+    enum Side { case left, right }
+
+    private(set) var side: Side?
+    @ObservationIgnored private var observation: NSKeyValueObservation?
+
+    func start() {
+        guard observation == nil,
+              let scene = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene }).first
+        else { return }
+        update(scene.effectiveGeometry.interfaceOrientation)
+        // Size and size class stay the same when the phone turns from one side to the other.
+        observation = scene.observe(\.effectiveGeometry) { [weak self] scene, _ in
+            MainActor.assumeIsolated { self?.update(scene.effectiveGeometry.interfaceOrientation) }
+        }
+    }
+
+    private func update(_ orientation: UIInterfaceOrientation) {
+        switch orientation {
+        // named after the home button side, so the top of the phone is on the other one
+        case .landscapeRight: side = .left
+        case .landscapeLeft: side = .right
+        default: side = nil
+        }
     }
 }
