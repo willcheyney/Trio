@@ -98,26 +98,25 @@ extension Home.RootView {
         }
     }
 
-    /// Sideways the row tops a chart-only screen: COB sits at the screen's centre, with IOB and
-    /// the rate a fixed gap either side, so it stays put as their widths change. The rate takes
-    /// the alarms bell's place.
+    /// Sideways the row tops a chart-only screen: IOB and COB sit together at the screen's
+    /// centre, and the rate takes the alarms bell's place on the right.
     private var landscapeMealPanel: some View {
-        let gap: CGFloat = 64
-        return landscapeCarbsOnBoard
-            .overlay(alignment: .leading) {
+        HStack {
+            Spacer()
+            basalRatePill
+                .padding(.trailing, trailingCornerClearance)
+        }
+        .padding(.horizontal)
+        .overlay {
+            HStack(spacing: 64) {
                 landscapeInsulinOnBoard
-                    .fixedSize()
-                    .alignmentGuide(.leading) { $0.width + gap }
-            }
-            .overlay(alignment: .trailing) {
-                basalRatePill
-                    .fixedSize()
-                    .alignmentGuide(.trailing) { _ in -gap }
+                landscapeCarbsOnBoard
             }
             .frame(maxWidth: .infinity)
             // the row stops at the camera's inset but runs to the edge on the other side;
             // spanning both makes its centre the screen's
             .ignoresSafeArea(.container, edges: .horizontal)
+        }
     }
 
     private var landscapeInsulinOnBoard: some View {
