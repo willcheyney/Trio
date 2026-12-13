@@ -420,6 +420,7 @@
 		FB1A00000000000000000B07 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
 		FB1A00000000000000000B10 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
 		FB1A00000000000000000B11 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
+		FB1A00000000000000000B12 /* PrebolusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B06 /* PrebolusTimerModels.swift */; };
 		FB1A00000000000000000B09 /* PrebolusTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1A00000000000000000B08 /* PrebolusTimerTests.swift */; };
 		6EADD581738D64431902AC0A /* (null) in Sources */ = {isa = PBXBuildFile; };
 		71D44AAB2CA5F5EA0036EE9E /* AlertPermissionsChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D44AAA2CA5F5EA0036EE9E /* AlertPermissionsChecker.swift */; };
@@ -6124,6 +6125,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DD09D6462D2B553A000D82C9 /* TrioWatchComplication.swift in Sources */,
+				FB1A00000000000000000B12 /* PrebolusTimerModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

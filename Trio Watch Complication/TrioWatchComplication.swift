@@ -14,6 +14,8 @@ struct TrioWatchComplicationEntry: TimelineEntry {
     /// Trio's glucose colour for the latest reading, as a hex string.
     let colorHex: String?
     let readingDate: Date?
+    /// A pre-bolus timer running at `date`, shown in place of the reading.
+    var prebolusTimer: PrebolusTimerRun?
 
     /// A reading older than this is shown as stale.
     static let staleAfter: TimeInterval = 20 * 60
@@ -49,6 +51,12 @@ struct TrioWatchComplicationEntry: TimelineEntry {
             green: Double((rgb & 0x00FF00) >> 8) / 255,
             blue: Double(rgb & 0x0000FF) / 255
         )
+    }
+
+    /// The countdown's span; before delivery ends it holds at the full length.
+    var prebolusCountdown: ClosedRange<Date>? {
+        guard let run = prebolusTimer, date >= run.startDate else { return nil }
+        return run.startDate ... run.endDate
     }
 
     /// Position of the trend dot around the right side of the ring: 0° at 3 o'clock, -90° at 12.
@@ -92,14 +100,25 @@ struct TrioWatchComplicationProvider: TimelineProvider {
         let now = Date()
         let latest = loadEntry(at: now)
 
+        // While a pre-bolus timer runs, an entry every 10 seconds steps its ring down; the countdown text runs
+        // by itself. The reading comes back at the timer's end.
+        var timerEntries: [TrioWatchComplicationEntry] = []
+        var readingsFrom = now
+        if let run = latest.prebolusTimer {
+            timerEntries = stride(from: 10.0, to: run.endDate.timeIntervalSince(now), by: 10).map {
+                loadEntry(at: now.addingTimeInterval($0))
+            }
+            readingsFrom = run.endDate
+        }
+
         // One entry per minute keeps the reading's age current without using up WidgetKit's reload budget.
         // The watch app reloads the timeline when a new reading arrives; .atEnd is the fallback.
-        let start = latest.readingDate ?? now
-        let elapsedMinutes = max(0, Int(now.timeIntervalSince(start) / 60))
-        let entries = [latest] + (1 ... 30).map {
+        let start = latest.readingDate ?? readingsFrom
+        let elapsedMinutes = max(0, Int(readingsFrom.timeIntervalSince(start) / 60))
+        let readingEntries = (1 ... 30).map {
             loadEntry(at: start.addingTimeInterval(Double(elapsedMinutes + $0) * 60))
         }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        completion(Timeline(entries: [latest] + timerEntries + readingEntries, policy: .atEnd))
     }
 
     /// Reads the latest reading the watch app shared through the App Group.
@@ -111,13 +130,16 @@ struct TrioWatchComplicationProvider: TimelineProvider {
             return TrioWatchComplicationEntry(date: date, glucose: nil, trend: nil, delta: nil, colorHex: nil, readingDate: nil)
         }
         let timestamp = defaults.double(forKey: "complication.date")
+        let run = defaults.data(forKey: "complication.prebolusTimer")
+            .flatMap { try? JSONDecoder().decode(PrebolusTimerRun.self, from: $0) }
         return TrioWatchComplicationEntry(
             date: date,
             glucose: glucose,
             trend: defaults.string(forKey: "complication.trend"),
             delta: defaults.string(forKey: "complication.delta"),
             colorHex: defaults.string(forKey: "complication.color"),
-            readingDate: timestamp > 0 ? Date(timeIntervalSince1970: timestamp) : nil
+            readingDate: timestamp > 0 ? Date(timeIntervalSince1970: timestamp) : nil,
+            prebolusTimer: run.flatMap { date < $0.endDate ? $0 : nil }
         )
     }
 }
@@ -133,10 +155,18 @@ struct TrioWatchComplicationEntryView: View {
     var body: some View {
         switch widgetFamily {
         case .accessoryCircular:
-            TrioAccessoryCircularView(entry: entry)
+            if let run = entry.prebolusTimer {
+                PrebolusTimerCircularView(entry: entry, run: run)
+            } else {
+                TrioAccessoryCircularView(entry: entry)
+            }
         #if os(watchOS)
             case .accessoryCorner:
-                TrioAccessoryCornerView(entry: entry)
+                if let run = entry.prebolusTimer {
+                    PrebolusTimerCornerView(entry: entry, run: run)
+                } else {
+                    TrioAccessoryCornerView(entry: entry)
+                }
         #endif
         default:
             Image("ComplicationIcon")
@@ -167,6 +197,18 @@ struct TrioWatchComplicationEntryView: View {
     }
 #endif
 
+/// The circular complication's ring and trend dot, shared by its glucose and pre-bolus timer faces.
+struct ComplicationRing {
+    let size: CGFloat
+
+    var width: CGFloat { size * 0.1073 }
+    var dotDiameter: CGFloat { size * 0.13 }
+    var dotOutline: CGFloat { size * 0.028 }
+    /// As in Apple's gauge complications, the ring sits just inside the edge so the dot, which is wider than the
+    /// ring, can be centred on it without watchOS clipping its outline at the complication's edge.
+    var inset: CGFloat { dotDiameter / 2 + dotOutline / 2 }
+}
+
 /// Circular Complication: a ring the size of the system's ring complications, with the reading's age,
 /// value and change inside, and a dot in Trio's glucose colour that moves round the right of the ring
 /// to show the trend. Proportions follow the Trio designs, drawn at 50 pt.
@@ -176,12 +218,11 @@ struct TrioAccessoryCircularView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = min(geometry.size.width, geometry.size.height)
-            let ringWidth = size * 0.1073
-            let dotDiameter = size * 0.13
-            let dotOutline = size * 0.028
-            // As in Apple's gauge complications, the ring sits just inside the edge so the dot, which is wider than
-            // the ring, can be centred on it without watchOS clipping its outline at the complication's edge.
-            let ringInset = dotDiameter / 2 + dotOutline / 2
+            let ring = ComplicationRing(size: size)
+            let ringWidth = ring.width
+            let dotDiameter = ring.dotDiameter
+            let dotOutline = ring.dotOutline
+            let ringInset = ring.inset
             let ringColor = entry.isStale ? Color.gray : entry.dotColor
 
             ZStack {
@@ -226,6 +267,77 @@ struct TrioAccessoryCircularView: View {
     }
 }
 
+/// The countdown of a running pre-bolus timer: the time left, holding at the full length until the bolus has been
+/// delivered, then counted down by watchOS itself.
+private struct PrebolusCountdownText: View {
+    let entry: TrioWatchComplicationEntry
+    let run: PrebolusTimerRun
+
+    var body: some View {
+        if let countdown = entry.prebolusCountdown {
+            Text(timerInterval: countdown, countsDown: true)
+        } else {
+            Text(PrebolusTimerRules.clockString(run.duration))
+        }
+    }
+}
+
+#if os(watchOS)
+    /// Corner Complication while a pre-bolus timer runs: the countdown on its own.
+    struct PrebolusTimerCornerView: View {
+        let entry: TrioWatchComplicationEntry
+        let run: PrebolusTimerRun
+
+        var body: some View {
+            PrebolusCountdownText(entry: entry, run: run)
+                .fontDesign(.rounded)
+                .fontWeight(.semibold)
+                .widgetCurvesContent()
+                .widgetBackground(backgroundView: Color.clear)
+        }
+    }
+#endif
+
+/// Circular Complication while a pre-bolus timer runs: the countdown inside the glucose ring, which empties in the
+/// timer's colour as it runs, as on the watch app's timer page.
+struct PrebolusTimerCircularView: View {
+    let entry: TrioWatchComplicationEntry
+    let run: PrebolusTimerRun
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = min(geometry.size.width, geometry.size.height)
+            let ring = ComplicationRing(size: size)
+            let ringWidth = ring.width
+            let ringInset = ring.inset
+
+            ZStack {
+                Circle()
+                    .inset(by: ringInset)
+                    .stroke(PrebolusTimerStyle.tint.opacity(0.22), lineWidth: ringWidth)
+
+                Circle()
+                    .inset(by: ringInset)
+                    .trim(from: 0, to: run.remainingFraction(at: entry.date))
+                    .stroke(PrebolusTimerStyle.tint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .widgetAccentable()
+
+                PrebolusCountdownText(entry: entry, run: run)
+                    .font(.system(size: size * 0.3, weight: .semibold))
+                    .monospacedDigit()
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color(red: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .frame(width: size * 0.7)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .widgetBackground(backgroundView: Color.clear)
+    }
+}
+
 // MARK: - Widget Configuration
 
 @main struct TrioWatchComplication: Widget {
@@ -236,7 +348,7 @@ struct TrioAccessoryCircularView: View {
             TrioWatchComplicationEntryView(entry: entry)
         }
         .configurationDisplayName("Trio")
-        .description("Your latest glucose reading, its age and trend")
+        .description("Your latest glucose reading, its age and trend, or a running pre-bolus timer")
         .supportedFamilies(supportedFamilies)
     }
 

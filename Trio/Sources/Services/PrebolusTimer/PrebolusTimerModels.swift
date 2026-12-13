@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// Compiled into the app, its widget extension and the watch app.
+// Compiled into the app, its widget extension, the watch app and its complication.
 
 enum PrebolusTimerStyle {
     /// The middle stop of the bolus progress bar's gradient.

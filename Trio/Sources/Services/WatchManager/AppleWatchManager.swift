@@ -107,7 +107,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.sendLiveStatusChange() }
+            .sink { [weak self] _ in self?.sendLiveStatusChange(showsOnComplication: true) }
             .store(in: &subscriptions)
 
         registerHandlers()
@@ -656,10 +656,14 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         prebolusTimer.cancel()
     }
 
-    /// Sends the watch a timer or snooze change, queued for later if the watch app isn't open.
-    private func sendLiveStatusChange() {
+    /// Sends the watch a timer or snooze change, queued for later if the watch app isn't open. The complication shows
+    /// the timer, so with the watch app closed a timer change goes as complication data, which wakes it straight away.
+    private func sendLiveStatusChange(showsOnComplication: Bool) {
         guard let session, session.isPaired, session.isWatchAppInstalled else { return }
-        Task {
+        Task { @MainActor in
+            if showsOnComplication, !session.isReachable, await self.sendComplicationUpdate(isUrgent: true) {
+                return
+            }
             let state = await self.buildWatchState(requiresReachableWatch: false)
             await self.sendDataToWatch(state)
         }
@@ -703,18 +707,23 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     /// Wakes the watch app with the latest reading for its glucose complication while the app is in the background.
     /// watchOS allows about 50 of these a day: they're sent at most every 15 minutes, then every 30 once fewer than
     /// 20 remain. Between them, the watch app fetches readings from Nightscout itself.
-    @MainActor private func sendComplicationUpdate() async {
-        guard let session, session.activationState == .activated, session.isComplicationEnabled else { return }
+    /// An urgent update, a pre-bolus timer starting or ending early, skips the spacing: there are only a few a day.
+    @discardableResult @MainActor private func sendComplicationUpdate(isUrgent: Bool = false) async -> Bool {
+        guard let session, session.activationState == .activated, session.isComplicationEnabled else { return false }
         let remaining = session.remainingComplicationUserInfoTransfers
         let interval: TimeInterval = (remaining >= 20 ? 15 : 30) * 60
-        guard remaining > 0, lastComplicationTransfer.map({ -$0.timeIntervalSinceNow >= interval }) ?? true else { return }
+        guard remaining > 0,
+              isUrgent || lastComplicationTransfer.map({ -$0.timeIntervalSinceNow >= interval }) ?? true
+        else { return false }
         lastComplicationTransfer = Date()
 
         updateComplicationContext()
         var state = await buildWatchState(requiresReachableWatch: false)
         state.date = Date()
+        addLiveStatus(to: &state)
         session.transferCurrentComplicationUserInfo([WatchMessageKeys.watchState: watchStateToDictionary(from: state)])
         debug(.watchManager, "📤 Transferred new WatchState snapshot as complication data, \(remaining - 1) left today")
+        return true
     }
 
     /// Shares what the watch app needs to fetch readings from Nightscout for its complication: the site, the hashed
@@ -1223,7 +1232,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 // TODO: - is there a better approach than setting up the watch state every time a setting has changed?
 extension BaseWatchManager: SnoozeObserver {
     @MainActor func snoozeDidChange(_: Date) {
-        sendLiveStatusChange()
+        sendLiveStatusChange(showsOnComplication: false)
     }
 }
 

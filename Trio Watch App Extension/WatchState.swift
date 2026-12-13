@@ -62,7 +62,11 @@ import WidgetKit
 
     // Pre-bolus timer and alert snooze, as the phone last reported them
     var prebolusTimer: PrebolusTimerRun? {
-        didSet { schedulePrebolusTimerExpiry() }
+        didSet {
+            guard prebolusTimer != oldValue else { return }
+            schedulePrebolusTimerExpiry()
+            Self.saveComplicationTimer(prebolusTimer)
+        }
     }
 
     var alertsSnoozedFrom: Date = .distantPast
@@ -482,6 +486,20 @@ import WidgetKit
             colorHex: latestGlucoseColorString ?? "",
             date: readingDate
         )
+    }
+
+    /// Shares the running pre-bolus timer with the complication, which shows it in place of the reading until it ends.
+    private static func saveComplicationTimer(_ run: PrebolusTimerRun?) {
+        guard let suiteName = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String,
+              let defaults = UserDefaults(suiteName: suiteName)
+        else { return }
+
+        if let run, let data = try? JSONEncoder().encode(run) {
+            defaults.set(data, forKey: "complication.prebolusTimer")
+        } else {
+            defaults.removeObject(forKey: "complication.prebolusTimer")
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "TrioWatchComplication")
     }
 
     /// Saves a reading for the complication, unless it already shows a newer one.
