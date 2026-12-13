@@ -225,16 +225,12 @@ struct TrioAccessoryCircularView: View {
         GeometryReader { geometry in
             let size = min(geometry.size.width, geometry.size.height)
             let ring = ComplicationRing(size: size)
-            let ringWidth = ring.width
-            let dotDiameter = ring.dotDiameter
-            let dotOutline = ring.dotOutline
-            let ringInset = ring.inset
             let ringColor = entry.isStale ? Color.gray : entry.dotColor
 
             ZStack {
                 Circle()
-                    .inset(by: ringInset)
-                    .stroke(ringColor.opacity(0.22), lineWidth: ringWidth)
+                    .inset(by: ring.inset)
+                    .stroke(ringColor.opacity(0.22), lineWidth: ring.width)
 
                 Text(entry.ageText)
                     .font(.system(size: size * 0.14, weight: .medium, design: .rounded))
@@ -259,10 +255,10 @@ struct TrioAccessoryCircularView: View {
                 if let angle = entry.trendAngle {
                     Circle()
                         .fill(entry.dotColor)
-                        .overlay(Circle().stroke(Color.black, lineWidth: dotOutline))
-                        .frame(width: dotDiameter, height: dotDiameter)
+                        .overlay(Circle().stroke(Color.black, lineWidth: ring.dotOutline))
+                        .frame(width: ring.dotDiameter, height: ring.dotDiameter)
                         // Centre the dot on the ring, then swing it round to the trend's position.
-                        .offset(x: size / 2 - ringInset)
+                        .offset(x: size / 2 - ring.inset)
                         .rotationEffect(.degrees(angle))
                         .widgetAccentable()
                 }
@@ -314,18 +310,16 @@ struct PrebolusTimerCircularView: View {
         GeometryReader { geometry in
             let size = min(geometry.size.width, geometry.size.height)
             let ring = ComplicationRing(size: size)
-            let ringWidth = ring.width
-            let ringInset = ring.inset
 
             ZStack {
                 Circle()
-                    .inset(by: ringInset)
-                    .stroke(PrebolusTimerStyle.tint.opacity(0.22), lineWidth: ringWidth)
+                    .inset(by: ring.inset)
+                    .stroke(PrebolusTimerStyle.tint.opacity(0.22), lineWidth: ring.width)
 
                 Circle()
-                    .inset(by: ringInset)
+                    .inset(by: ring.inset)
                     .trim(from: 0, to: run.remainingFraction(at: entry.date))
-                    .stroke(PrebolusTimerStyle.tint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .stroke(PrebolusTimerStyle.tint, style: StrokeStyle(lineWidth: ring.width, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .widgetAccentable()
 
