@@ -103,10 +103,11 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         // Rehydrate the in-memory mute window from the persisted snoozeUntilDate
         // so a force-quit + relaunch during an active snooze still suppresses
         // non-critical alerts until the originally-chosen end time.
-        let persistedSnoozeUntil = UserDefaults.standard
-            .object(forKey: "UserNotificationsManager.snoozeUntilDate") as? Date
-        if let until = persistedSnoozeUntil, until > Date() {
-            muter.mute(for: until.timeIntervalSinceNow)
+        let defaults = UserDefaults.standard
+        if let until = defaults.object(forKey: Self.snoozeUntilDateKey) as? Date, until > Date() {
+            // from its original start, so the watch's snooze ring carries on where it was
+            let start = defaults.object(forKey: Self.snoozeStartDateKey) as? Date ?? Date()
+            muter.mute(for: until.timeIntervalSince(start), from: start)
         }
 
         // Seed AlarmKit availability now; `didBecomeActive` refreshes it later.
@@ -566,14 +567,17 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         }
     }
 
-    /// Persisted under the same key UN reads, so a force-quit + relaunch
-    /// during a snooze sees the same end-date.
+    /// Read back at launch, so a relaunch during a snooze keeps it; the Home bell and the
+    /// snooze sheet read the end too. The end's key keeps its old name for existing installs.
     private static let snoozeUntilDateKey = "UserNotificationsManager.snoozeUntilDate"
+    private static let snoozeStartDateKey = "TrioAlertManager.snoozeStartDate"
     private static let legacyGlucoseNotificationID = "Trio.glucoseNotification"
 
     @MainActor func applySnooze(for duration: TimeInterval) async {
-        let untilDate = duration > 0 ? Date().addingTimeInterval(duration) : .distantPast
+        let now = Date()
+        let untilDate = duration > 0 ? now.addingTimeInterval(duration) : .distantPast
         UserDefaults.standard.set(untilDate, forKey: Self.snoozeUntilDateKey)
+        UserDefaults.standard.set(now, forKey: Self.snoozeStartDateKey)
 
         // Legacy glucose-notification UN cleanup (the new pipeline uses
         // per-alarm identifiers; this catches anything still lingering
@@ -583,7 +587,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         center.removePendingNotificationRequests(withIdentifiers: [Self.legacyGlucoseNotificationID])
 
         if duration > 0 {
-            muter.mute(for: duration)
+            muter.mute(for: duration, from: now)
             silenceRingingAlarms()
             await clearPendingNonCriticalNotificationsAndWait()
             modalScheduler.clearNonCriticalBanners()
