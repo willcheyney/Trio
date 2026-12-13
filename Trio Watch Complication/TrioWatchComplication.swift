@@ -24,14 +24,16 @@ struct TrioWatchComplicationEntry: TimelineEntry {
 
     var age: TimeInterval? { readingDate.map { max(0, date.timeIntervalSince($0)) } }
     var isStale: Bool { (age ?? .infinity) >= Self.staleAfter }
+    var isExpired: Bool { (age ?? .infinity) >= Self.expiredAfter }
 
     var glucoseText: String {
-        guard let glucose, let age, age < Self.expiredAfter else { return "--" }
+        guard let glucose, !isExpired else { return "--" }
         return glucose
     }
 
+    /// Empty once the reading has expired: "--" says enough on its own.
     var ageText: String {
-        guard let age else { return "" }
+        guard let age, !isExpired else { return "" }
         let minutes = Int(age / 60)
         return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h"
     }
@@ -190,7 +192,11 @@ struct TrioWatchComplicationEntryView: View {
                 .foregroundStyle(entry.isStale ? .secondary : .primary)
                 .widgetCurvesContent()
                 .widgetLabel {
-                    Text(entry.ageText.isEmpty ? "Trio" : "\(entry.ageText) ago")
+                    if entry.readingDate == nil {
+                        Text("Trio")
+                    } else if !entry.ageText.isEmpty {
+                        Text("\(entry.ageText) ago")
+                    }
                 }
                 .widgetBackground(backgroundView: Color.clear)
         }
