@@ -101,7 +101,7 @@ extension Home.RootView {
     /// Sideways the row tops a chart-only screen: the readouts sit together at its centre,
     /// with the rate in place of the alarms bell.
     private var landscapeMealPanel: some View {
-        HStack(spacing: 50) {
+        HStack(spacing: 64) {
             HStack {
                 Image(systemName: "syringe.fill")
                     .font(.callout)
