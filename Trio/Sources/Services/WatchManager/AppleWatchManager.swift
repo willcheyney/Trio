@@ -645,6 +645,17 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         state.alertsSnoozedUntil = trioAlertManager.muter.endsAt ?? .distantPast
     }
 
+    /// Cancels the timer the watch asked about, if it is still the one running: a cancel queued while the phone was
+    /// out of reach can arrive after that timer has ended and another started.
+    @MainActor private func cancelPrebolusTimer(id: String) {
+        guard let run = prebolusTimer.run, (run.id?.uuidString ?? "") == id else {
+            debug(.watchManager, "📱 Ignored cancel from watch for a pre-bolus timer that is no longer running")
+            return
+        }
+        debug(.watchManager, "📱 Cancelling pre-bolus timer at the watch's request")
+        prebolusTimer.cancel()
+    }
+
     /// Sends the watch a timer or snooze change, queued for later if the watch app isn't open.
     private func sendLiveStatusChange() {
         guard let session, session.isPaired, session.isWatchAppInstalled else { return }
@@ -785,9 +796,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 debug(.watchManager, "📱 Received snooze request from watch: \(snoozeMinutes) minutes")
                 await self.notificationsManager.applySnooze(for: TimeInterval(snoozeMinutes * 60))
                 return
-            } else if message[WatchMessageKeys.cancelPrebolusTimer] as? Bool == true {
-                debug(.watchManager, "📱 Received cancel pre-bolus timer request from watch")
-                self.prebolusTimer.cancel()
+            } else if let timerID = message[WatchMessageKeys.cancelPrebolusTimer] as? String {
+                self.cancelPrebolusTimer(id: timerID)
                 return
             } else if let bolusAmount = message[WatchMessageKeys.bolus] as? Double,
                       message[WatchMessageKeys.carbs] == nil,
@@ -906,6 +916,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         if let logs = userInfo["watchLogs"] as? String {
             SimpleLogReporter.appendToWatchLog(logs)
+        }
+
+        if let timerID = userInfo[WatchMessageKeys.cancelPrebolusTimer] as? String {
+            Task { @MainActor [weak self] in
+                self?.cancelPrebolusTimer(id: timerID)
+            }
         }
 
         if let snoozeMinutes = userInfo[WatchMessageKeys.snoozeDuration] as? Int {

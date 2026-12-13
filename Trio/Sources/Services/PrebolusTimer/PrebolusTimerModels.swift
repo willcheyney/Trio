@@ -36,6 +36,9 @@ struct PrebolusTimerRun: Codable, Equatable {
     let source: PrebolusTimerSource
     /// False while the bolus is still delivering, when a failure or cancel withdraws the timer.
     var deliveryConfirmed: Bool = true
+    /// Names this run, so a cancel the watch sent for it can't end a later one. Nil for a run saved before runs
+    /// had one.
+    var id: UUID? = UUID()
 
     var duration: TimeInterval { TimeInterval(durationMinutes * 60) }
     var endDate: Date { startDate.addingTimeInterval(duration) }

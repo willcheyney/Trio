@@ -265,21 +265,19 @@ extension WatchState {
         }
     }
 
-    /// Cancels the running pre-bolus timer. Sent only while the phone is reachable: a cancel delivered later could
-    /// end a newer timer.
+    /// Cancels the running pre-bolus timer, queued for the phone when it can't be reached now. The request names
+    /// the timer, so the phone ignores it if that timer has ended by the time it arrives.
     func sendCancelPrebolusTimerRequest() {
-        guard let session, session.isReachable else {
-            Task {
-                await WatchLogger.shared.log("⌚️ Cancel pre-bolus timer request aborted: session unreachable")
-            }
-            return
-        }
+        guard let session, let run = prebolusTimer else { return }
         prebolusTimer = nil
 
-        session.sendMessage([WatchMessageKeys.cancelPrebolusTimer: true], replyHandler: nil) { error in
-            Task {
-                await WatchLogger.shared.log("⌚️ Error sending cancel pre-bolus timer request: \(error)")
-            }
+        let message: [String: Any] = [WatchMessageKeys.cancelPrebolusTimer: run.id?.uuidString ?? ""]
+        guard session.isReachable, session.activationState == .activated else {
+            session.transferUserInfo(message)
+            return
+        }
+        session.sendMessage(message, replyHandler: nil) { _ in
+            session.transferUserInfo(message)
         }
     }
 
