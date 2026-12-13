@@ -88,12 +88,8 @@ extension Home {
             }
         }
 
-        /// Extra inset for what sits at either end when it runs to the screen edge, where the
-        /// rounded corner would otherwise clip it.
-        var leadingCornerClearance: CGFloat {
-            landscapeChartBleedEdges.contains(.leading) ? HomeLayout.landscapeCornerClearance : 0
-        }
-
+        /// Extra inset for what sits at the trailing end when it runs to the screen edge, where
+        /// the rounded corner would otherwise clip it.
         var trailingCornerClearance: CGFloat {
             landscapeChartBleedEdges.contains(.trailing) ? HomeLayout.landscapeCornerClearance : 0
         }

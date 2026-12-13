@@ -91,6 +91,58 @@ extension Home.RootView {
     }
 
     @ViewBuilder private var liveMealPanel: some View {
+        if isLandscapeChart {
+            landscapeMealPanel
+        } else {
+            portraitMealPanel
+        }
+    }
+
+    /// Sideways the row tops a chart-only screen: the readouts sit together at its centre,
+    /// with the rate in place of the alarms bell.
+    private var landscapeMealPanel: some View {
+        HStack(spacing: 50) {
+            HStack {
+                Image(systemName: "syringe.fill")
+                    .font(.callout)
+                    .foregroundColor(Color.insulin)
+                Text(insulinOnBoardText)
+                    .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Insulin on board"))
+            .accessibilityValue(Text(insulinOnBoardText))
+
+            HStack(spacing: 5) {
+                Image(systemName: "fork.knife")
+                    .font(.callout)
+                    .foregroundColor(.loopYellow)
+                Text(carbsOnBoardText)
+                    .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Carbs on board"))
+            .accessibilityValue(Text(carbsOnBoardText))
+
+            basalRatePill
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var insulinOnBoardText: String {
+        (Formatter.decimalFormatterWithTwoFractionDigits.string(from: state.currentIOB as NSNumber) ?? "0")
+            + String(localized: " U", comment: "Insulin unit")
+    }
+
+    private var carbsOnBoardText: String {
+        (
+            Formatter.decimalFormatterWithTwoFractionDigits.string(
+                from: NSNumber(value: state.enactedAndNonEnactedDeterminations.first?.cob ?? 0)
+            ) ?? "0"
+        ) + String(localized: " g", comment: "gram of carbs")
+    }
+
+    private var portraitMealPanel: some View {
         ZStack {
             // the carb value itself sits on the panel's midline; the icon hangs off it
             Text(
@@ -140,17 +192,10 @@ extension Home.RootView {
                     )
                         + String(localized: " U", comment: "Insulin unit")
                 ))
-                .padding(.leading, leadingCornerClearance)
 
                 Spacer()
 
-                // sideways the row tops a chart-only screen: the rate replaces the alarms bell
-                if isLandscapeChart {
-                    basalRatePill
-                        .padding(.trailing, trailingCornerClearance)
-                } else {
-                    alarmsPill
-                }
+                alarmsPill
             }
         }.padding(.horizontal)
     }
