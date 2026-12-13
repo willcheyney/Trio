@@ -69,7 +69,7 @@ struct AlertSnoozeWatchView: View {
         return min(max(state.alertsSnoozedUntil.timeIntervalSince(now) / total, 0), 1)
     }
 
-        private func choose(minutes: Int) {
+    private func choose(minutes: Int) {
         state.sendSnoozeRequest(minutes: minutes)
         isShowingOptions = false
     }
