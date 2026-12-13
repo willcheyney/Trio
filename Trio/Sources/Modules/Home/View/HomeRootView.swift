@@ -120,27 +120,34 @@ extension Home {
                     .offset(x: 0, y: -18)
             }
             .overlay(alignment: .topTrailing) {
-                // borderless capsule (not a control); centered in the basal
-                // pane band so it clears the y-axis labels on every device size
-                if let basal = currentBasalReadout {
-                    HStack(spacing: 3) {
-                        if basal.isManual {
-                            Image(systemName: "hand.raised.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        Text(basal.label)
-                            .font(.system(size: 14, weight: .semibold))
-                            .fontDesign(.rounded)
-                    }
-                    .foregroundStyle(basal.isManual ? Color.loopManualTemp : Color.insulin)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .glassMaterialFill(Capsule())
-                    .frame(height: chartHeight * 0.10)
-                    .padding(.trailing, 16)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(basal.accessibilityLabel))
+                // centered in the basal pane band so it clears the y-axis labels on every
+                // device size; sideways it sits in the meal row instead, leaving the band clear
+                if !isLandscapeChart {
+                    basalRatePill
+                        .frame(height: chartHeight * 0.10)
+                        .padding(.trailing, 16)
                 }
+            }
+        }
+
+        /// Borderless capsule (not a control) with the rate the pump delivers.
+        @ViewBuilder var basalRatePill: some View {
+            if let basal = currentBasalReadout {
+                HStack(spacing: 3) {
+                    if basal.isManual {
+                        Image(systemName: "hand.raised.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    Text(basal.label)
+                        .font(.system(size: 14, weight: .semibold))
+                        .fontDesign(.rounded)
+                }
+                .foregroundStyle(basal.isManual ? Color.loopManualTemp : Color.insulin)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .glassMaterialFill(Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(basal.accessibilityLabel))
             }
         }
 

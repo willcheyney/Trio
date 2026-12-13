@@ -143,7 +143,12 @@ extension Home.RootView {
 
                 Spacer()
 
-                alarmsPill
+                // sideways the row tops a chart-only screen: the rate replaces the alarms bell
+                if isLandscapeChart {
+                    basalRatePill
+                } else {
+                    alarmsPill
+                }
             }
         }.padding(.horizontal)
     }
