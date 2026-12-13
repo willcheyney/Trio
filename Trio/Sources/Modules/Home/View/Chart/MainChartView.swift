@@ -37,9 +37,6 @@ struct MainChartView: View {
     var displayYgridLines: Bool
     var thresholdLines: Bool
     var state: Home.StateModel
-    /// Edge where the chart is cut off by a screen inset (the camera, in landscape); the
-    /// data fades into it rather than stopping at a hard line.
-    var fadedEdge: HorizontalEdge? = nil
 
     @Environment(\.colorScheme) var colorScheme
 
@@ -135,7 +132,6 @@ struct MainChartView: View {
             .scaleEffect(x: pinchScale, y: 1, anchor: pinchScaleAnchor)
 
             nowOffscreenGradient
-            fadedEdgeGradient
 
             // Pinned y-axis labels over the glucose pane, ABOVE the scrolled-back gradient
             // so the labels are never dimmed by it. Pure overlay; never re-lays the canvas.
@@ -383,22 +379,6 @@ extension MainChartView {
             )
             .frame(width: 120, height: stackHeight)
             .frame(width: viewportWidth, alignment: .trailing)
-            .allowsHitTesting(false)
-        }
-    }
-
-    /// Constant fade at `fadedEdge`, in the colour and strength of the scrolled-back fade.
-    @ViewBuilder private var fadedEdgeGradient: some View {
-        if let fadedEdge {
-            let color: Color = (colorScheme == .dark ? Color.bgDarkerDarkBlue : Color.black.opacity(0.25))
-            let isLeading = fadedEdge == .leading
-            LinearGradient(
-                colors: [color.opacity(0.8), color.opacity(0)],
-                startPoint: isLeading ? .leading : .trailing,
-                endPoint: isLeading ? .trailing : .leading
-            )
-            .frame(width: HomeLayout.cameraEdgeFadeWidth, height: stackHeight)
-            .frame(width: viewportWidth, alignment: isLeading ? .leading : .trailing)
             .allowsHitTesting(false)
         }
     }

@@ -13,8 +13,6 @@ enum HomeLayout {
     /// extra inset for controls at a landscape edge the chart runs out to, clear of the
     /// screen's rounded corner
     static let landscapeCornerClearance: CGFloat = 16
-    /// width of the fade at the landscape chart's camera end
-    static let cameraEdgeFadeWidth: CGFloat = 60
     /// shared slot for adjustment panel and bolus progress (was 8% of screen height)
     static let bottomPanelHeight: CGFloat = 60
     /// stats banner slot below the adjustment panel (multi-use panel later)

@@ -121,7 +121,6 @@ extension Home {
                     displayYgridLines: state.displayYgridLines,
                     thresholdLines: state.thresholdLines,
                     state: state,
-                    fadedEdge: landscapeCameraEdge,
                     selection: $chartSelection
                 )
             }
