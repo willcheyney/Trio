@@ -98,35 +98,52 @@ extension Home.RootView {
         }
     }
 
-    /// Sideways the row tops a chart-only screen: the readouts sit together at its centre,
-    /// with the rate in place of the alarms bell.
+    /// Sideways the row tops a chart-only screen: COB sits at the screen's centre, with IOB and
+    /// the rate a fixed gap either side, so it stays put as their widths change. The rate takes
+    /// the alarms bell's place.
     private var landscapeMealPanel: some View {
-        HStack(spacing: 64) {
-            HStack {
-                Image(systemName: "syringe.fill")
-                    .font(.callout)
-                    .foregroundColor(Color.insulin)
-                Text(insulinOnBoardText)
-                    .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+        let gap: CGFloat = 64
+        return landscapeCarbsOnBoard
+            .overlay(alignment: .leading) {
+                landscapeInsulinOnBoard
+                    .fixedSize()
+                    .alignmentGuide(.leading) { $0.width + gap }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Insulin on board"))
-            .accessibilityValue(Text(insulinOnBoardText))
-
-            HStack(spacing: 5) {
-                Image(systemName: "fork.knife")
-                    .font(.callout)
-                    .foregroundColor(.loopYellow)
-                Text(carbsOnBoardText)
-                    .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+            .overlay(alignment: .trailing) {
+                basalRatePill
+                    .fixedSize()
+                    .alignmentGuide(.trailing) { _ in -gap }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Carbs on board"))
-            .accessibilityValue(Text(carbsOnBoardText))
+            .frame(maxWidth: .infinity)
+            // the row stops at the camera's inset but runs to the edge on the other side;
+            // spanning both makes its centre the screen's
+            .ignoresSafeArea(.container, edges: .horizontal)
+    }
 
-            basalRatePill
+    private var landscapeInsulinOnBoard: some View {
+        HStack {
+            Image(systemName: "syringe.fill")
+                .font(.callout)
+                .foregroundColor(Color.insulin)
+            Text(insulinOnBoardText)
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
         }
-        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Insulin on board"))
+        .accessibilityValue(Text(insulinOnBoardText))
+    }
+
+    private var landscapeCarbsOnBoard: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "fork.knife")
+                .font(.callout)
+                .foregroundColor(.loopYellow)
+            Text(carbsOnBoardText)
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Carbs on board"))
+        .accessibilityValue(Text(carbsOnBoardText))
     }
 
     private var insulinOnBoardText: String {
