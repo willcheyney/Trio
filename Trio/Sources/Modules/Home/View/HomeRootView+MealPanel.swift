@@ -108,7 +108,7 @@ extension Home.RootView {
         }
         .padding(.horizontal)
         .overlay {
-            HStack(spacing: 40) {
+            HStack(spacing: 32) {
                 landscapeInsulinOnBoard
                 landscapeCarbsOnBoard
             }
