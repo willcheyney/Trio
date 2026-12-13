@@ -251,7 +251,9 @@ extension WatchState {
     /// reached now, as the notification snooze actions are.
     func sendSnoozeRequest(minutes: Int) {
         guard let session else { return }
-        alertsSnoozedUntil = minutes > 0 ? Date().addingTimeInterval(TimeInterval(minutes * 60)) : .distantPast
+        let now = Date()
+        alertsSnoozedFrom = minutes > 0 ? now : .distantPast
+        alertsSnoozedUntil = minutes > 0 ? now.addingTimeInterval(TimeInterval(minutes * 60)) : .distantPast
 
         let message: [String: Any] = [WatchMessageKeys.snoozeDuration: minutes]
         guard session.isReachable, session.activationState == .activated else {

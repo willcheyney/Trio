@@ -1,36 +1,27 @@
 import SwiftUI
 
 /// The running pre-bolus timer: the countdown inside a ring that empties as it runs, the size and place of the
-/// glucose bobble. Tapping offers to cancel it.
+/// glucose bobble, labelled beneath. Tapping offers to cancel it.
 struct PrebolusTimerWatchView: View {
     let state: WatchState
     let run: PrebolusTimerRun
 
     @State private var isShowingOptions = false
 
-    private let ringWidth: CGFloat = 8
-
     var body: some View {
-        VStack {
+        VStack(spacing: 6) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remaining = run.remaining(at: context.date)
 
                 ZStack {
-                    Circle()
-                        .stroke(Color.primary.opacity(0.15), lineWidth: ringWidth)
-
-                    Circle()
-                        .trim(from: 0, to: run.remainingFraction(at: context.date))
-                        .stroke(PrebolusTimerStyle.tint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1), value: remaining)
+                    CountdownRing(remainingFraction: run.remainingFraction(at: context.date))
 
                     Text(PrebolusTimerRules.clockString(remaining))
                         .font(.title).fontWeight(.bold).fontDesign(.rounded)
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
-                        .padding(.horizontal, ringWidth * 1.5)
+                        .padding(.horizontal, CountdownRing.width * 1.5)
                 }
                 .frame(width: state.deviceType.bobbleDiameter, height: state.deviceType.bobbleDiameter)
                 .contentShape(Circle())
@@ -41,6 +32,12 @@ struct PrebolusTimerWatchView: View {
                 .accessibilityAddTraits(.isButton)
             }
 
+            // styled like the snooze page's time left, in the same place
+            Text("Pre-bolus")
+                .font(.headline).fontDesign(.rounded)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,6 +45,28 @@ struct PrebolusTimerWatchView: View {
             Button("Cancel Timer", role: .destructive) {
                 state.sendCancelPrebolusTimerRequest()
             }
+        }
+    }
+}
+
+/// A ring that empties clockwise from the top as time runs out, over a faint full-length track. Shared by the timer
+/// and snooze pages.
+struct CountdownRing: View {
+    static let width: CGFloat = 8
+
+    /// 1 when the time starts, 0 when it is up.
+    let remainingFraction: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.primary.opacity(0.15), lineWidth: Self.width)
+
+            Circle()
+                .trim(from: 0, to: remainingFraction)
+                .stroke(PrebolusTimerStyle.tint, style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1), value: remainingFraction)
         }
     }
 }

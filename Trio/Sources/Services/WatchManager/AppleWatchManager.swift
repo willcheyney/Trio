@@ -575,6 +575,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchMessageKeys.isForecastCone: state.isForecastCone,
             // always sent, empty when no timer runs, so the watch drops a finished or cancelled one
             WatchMessageKeys.prebolusTimer: state.prebolusTimer.flatMap { try? JSONEncoder().encode($0) } ?? Data(),
+            WatchMessageKeys.alertsSnoozedFrom: state.alertsSnoozedFrom.timeIntervalSince1970,
             WatchMessageKeys.alertsSnoozedUntil: state.alertsSnoozedUntil.timeIntervalSince1970
         ]
 
@@ -640,6 +641,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     /// The pre-bolus timer and alert snooze, read when a state is sent so every state the watch gets is current.
     @MainActor private func addLiveStatus(to state: inout WatchState) {
         state.prebolusTimer = prebolusTimer.run
+        state.alertsSnoozedFrom = trioAlertManager.muter.startDate ?? .distantPast
         state.alertsSnoozedUntil = trioAlertManager.muter.endsAt ?? .distantPast
     }
 

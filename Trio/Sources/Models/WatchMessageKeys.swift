@@ -64,6 +64,7 @@ enum WatchMessageKeys {
 
     // Pre-bolus timer and alert snooze
     static let prebolusTimer = "prebolusTimer"
+    static let alertsSnoozedFrom = "alertsSnoozedFrom"
     static let alertsSnoozedUntil = "alertsSnoozedUntil"
     static let cancelPrebolusTimer = "cancelPrebolusTimer"
 

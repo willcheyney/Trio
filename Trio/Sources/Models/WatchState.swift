@@ -36,6 +36,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var forecastLines: [String: [Double]] = [:] // "iob" / "cob" / "uam" / "zt" -> values
 
     var prebolusTimer: PrebolusTimerRun?
+    var alertsSnoozedFrom: Date = .distantPast
     var alertsSnoozedUntil: Date = .distantPast
 
     static func == (lhs: WatchState, rhs: WatchState) -> Bool {
@@ -68,6 +69,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
             lhs.forecastConeMax == rhs.forecastConeMax &&
             lhs.forecastLines == rhs.forecastLines &&
             lhs.prebolusTimer == rhs.prebolusTimer &&
+            lhs.alertsSnoozedFrom == rhs.alertsSnoozedFrom &&
             lhs.alertsSnoozedUntil == rhs.alertsSnoozedUntil
     }
 
@@ -103,6 +105,7 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(forecastLines)
         hasher.combine(prebolusTimer?.startDate)
         hasher.combine(prebolusTimer?.durationMinutes)
+        hasher.combine(alertsSnoozedFrom)
         hasher.combine(alertsSnoozedUntil)
     }
 }

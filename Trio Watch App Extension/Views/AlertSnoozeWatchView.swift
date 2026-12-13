@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A bell button for snoozing every Trio alert, the size and place of the glucose bobble. While a snooze runs, the
-/// bell is crossed out with the time left beneath it, and the options start with ending it.
+/// bell is crossed out inside a ring that empties as the snooze runs, with the time left beneath it, and the options
+/// start with ending it.
 struct AlertSnoozeWatchView: View {
     let state: WatchState
 
@@ -9,7 +10,7 @@ struct AlertSnoozeWatchView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
+            TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remainingMinutes = Self.remainingMinutes(until: state.alertsSnoozedUntil, at: context.date)
 
                 Button {
@@ -20,7 +21,7 @@ struct AlertSnoozeWatchView: View {
                             .font(.system(size: state.deviceType.bobbleDiameter * 0.4))
                             .foregroundStyle(remainingMinutes > 0 ? .secondary : .primary)
                             .frame(width: state.deviceType.bobbleDiameter, height: state.deviceType.bobbleDiameter)
-                            .overlay(Circle().stroke(Color.primary.opacity(0.4), lineWidth: 3))
+                            .overlay(CountdownRing(remainingFraction: snoozeRemainingFraction(at: context.date)))
 
                         if remainingMinutes > 0 {
                             Text(Self.remainingLabel(minutes: remainingMinutes))
@@ -61,7 +62,14 @@ struct AlertSnoozeWatchView: View {
         .navigationTitle("Snooze Alerts")
     }
 
-    private func choose(minutes: Int) {
+    /// How much of the snooze is left, for the ring; empty when not snoozed.
+    private func snoozeRemainingFraction(at now: Date) -> Double {
+        let total = state.alertsSnoozedUntil.timeIntervalSince(state.alertsSnoozedFrom)
+        guard total > 0 else { return 0 }
+        return min(max(state.alertsSnoozedUntil.timeIntervalSince(now) / total, 0), 1)
+    }
+
+        private func choose(minutes: Int) {
         state.sendSnoozeRequest(minutes: minutes)
         isShowingOptions = false
     }

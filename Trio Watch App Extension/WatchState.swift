@@ -65,6 +65,7 @@ import WidgetKit
         didSet { schedulePrebolusTimerExpiry() }
     }
 
+    var alertsSnoozedFrom: Date = .distantPast
     var alertsSnoozedUntil: Date = .distantPast
     /// Drops the timer at its end, in case the phone is asleep then and can't say it has finished.
     @ObservationIgnored private var prebolusTimerExpiry: DispatchWorkItem?
@@ -653,6 +654,10 @@ import WidgetKit
         // empty when no timer runs
         if let timerData = message[WatchMessageKeys.prebolusTimer] as? Data {
             prebolusTimer = try? JSONDecoder().decode(PrebolusTimerRun.self, from: timerData)
+        }
+
+        if let snoozedFrom = message[WatchMessageKeys.alertsSnoozedFrom] as? TimeInterval {
+            alertsSnoozedFrom = Date(timeIntervalSince1970: snoozedFrom)
         }
 
         if let snoozedUntil = message[WatchMessageKeys.alertsSnoozedUntil] as? TimeInterval {
