@@ -82,6 +82,11 @@ final class ProfileTestNightscoutManager: NightscoutManager {
         return true
     }
 
+    func uploadNoteTreatment(note: String, date _: Date) async -> Bool {
+        notes.append(note)
+        return true
+    }
+
     func uploadTherapyProfiles() async {}
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
 }

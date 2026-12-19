@@ -244,6 +244,7 @@ private final class StubNightscoutManager: NightscoutManager {
     func uploadTempTargets() async {}
     func uploadProfiles() async throws {}
     func uploadNoteTreatment(note _: String) async -> Bool { true }
+    func uploadNoteTreatment(note _: String, date _: Date) async -> Bool { true }
     func uploadTherapyProfiles() async {}
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
 }

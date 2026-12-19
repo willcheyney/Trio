@@ -8,6 +8,8 @@ import Swinject
 
 struct PendingMealTimeReminder: Equatable, Codable {
     var fireDate: Date
+    /// When the countdown began, for its Nightscout note. Nil for one saved before this was kept.
+    var startDate: Date?
     var carbs: Decimal
     var bolusAmount: Decimal
     /// The AlarmKit alarm backing this reminder (iOS 26+ path only), persisted so a cancel
@@ -28,6 +30,10 @@ protocol MealTimeReminderService: AnyObject {
 
 @Observable final class BaseMealTimeReminderService: MealTimeReminderService, Injectable {
     @ObservationIgnored @Injected() private var trioAlertManager: TrioAlertManager!
+    @ObservationIgnored @Injected() private var nightscoutManager: NightscoutManager!
+    @MainActor @ObservationIgnored private lazy var nightscoutLog = MealTimeReminderNightscoutLog { [weak self] note, date in
+        await self?.nightscoutManager.uploadNoteTreatment(note: note, date: date) ?? false
+    }
 
     private static let pendingReminderDefaultsKey = "Trio.mealTimeReminderPending"
 
@@ -44,7 +50,10 @@ protocol MealTimeReminderService: AnyObject {
 
     init(resolver: Resolver) {
         injectServices(resolver)
-        Task { await restorePendingReminder() }
+        Task {
+            await restorePendingReminder()
+            await nightscoutLog.flush()
+        }
     }
 
     func requestAuthorization() async {
@@ -70,8 +79,10 @@ protocol MealTimeReminderService: AnyObject {
         #if canImport(AlarmKit)
             if #available(iOS 26.0, *) {
                 if let alarmID = await scheduleAlarm(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount) {
+                    let now = Date()
                     await setPendingReminder(PendingMealTimeReminder(
-                        fireDate: Date().addingTimeInterval(leadTime),
+                        fireDate: now.addingTimeInterval(leadTime),
+                        startDate: now,
                         carbs: carbs,
                         bolusAmount: bolusAmount,
                         alarmID: alarmID
@@ -83,8 +94,10 @@ protocol MealTimeReminderService: AnyObject {
         #endif
 
         issueEatAlert(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount)
+        let now = Date()
         await setPendingReminder(PendingMealTimeReminder(
-            fireDate: Date().addingTimeInterval(leadTime),
+            fireDate: now.addingTimeInterval(leadTime),
+            startDate: now,
             carbs: carbs,
             bolusAmount: bolusAmount,
             alarmID: nil
@@ -93,6 +106,14 @@ protocol MealTimeReminderService: AnyObject {
     }
 
     @MainActor func cancelPendingReminders() {
+        if let reminder = pendingReminder {
+            let now = Date()
+            if now < reminder.fireDate {
+                nightscoutLog.reminderCancelled(reminder, at: now)
+            } else {
+                nightscoutLog.reminderFinished(reminder)
+            }
+        }
         // Must run before setPendingReminder(nil), which is what scheduledAlarmID mirrors.
         #if canImport(AlarmKit)
             if #available(iOS 26.0, *), let alarmID = scheduledAlarmID {
@@ -139,6 +160,7 @@ protocol MealTimeReminderService: AnyObject {
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard let self, self.pendingReminder == reminder else { return }
+                self.nightscoutLog.reminderFinished(reminder)
                 self.setPendingReminder(nil)
             }
         }
@@ -152,6 +174,7 @@ protocol MealTimeReminderService: AnyObject {
 
         guard reminder.fireDate > Date() else {
             UserDefaults.standard.removeObject(forKey: Self.pendingReminderDefaultsKey)
+            nightscoutLog.reminderFinished(reminder)
             return
         }
 
