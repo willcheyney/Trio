@@ -691,7 +691,6 @@ extension Home.RootView {
             pumpTimeMismatch: state.pumpStatusBadgeImage != nil,
             lastGlucoseDate: state.glucoseFromPersistence.last?.date,
             maxIOB: state.maxIOB,
-            pendingMealTimeReminder: state.pendingMealTimeReminder,
             tidepoolLoginRequired: state.tidepoolLoginRequired,
             hasUnacknowledgedReleaseNotes: releaseNotesService.hasUnacknowledgedNotes,
             dosingMode: state.dosingMode,
@@ -821,8 +820,6 @@ extension Home.RootView {
             ) {
                 openDosingModeSetting()
             }
-        case let .mealTimeReminderCountdown(reminder):
-            mealTimeReminderCountdownView(reminder)
         case .stats:
             statsBanner()
         }
@@ -847,18 +844,21 @@ extension Home.RootView {
         settingsPath.append(SearchResultTarget(screen: .tidepoolConfig, scrollLabel: "Tidepool Integration".localized))
     }
 
-    /// Bottom-anchored fixed zone: adjustment/bolus panel above the stats banner.
+    /// Bottom-anchored fixed zone: bolus progress, the meal-time reminder or the adjustments, above the stats banner.
     @ViewBuilder func bottomControls() -> some View {
         VStack(spacing: HomeLayout.bottomZonePadding) {
             Group {
                 if let progress = state.bolusProgress {
                     bolusView(progress)
+                } else if let reminder = state.pendingMealTimeReminder {
+                    mealTimeReminderCountdownView(reminder)
                 } else {
                     adjustmentView()
                 }
             }
             .frame(height: HomeLayout.bottomPanelHeight)
             .animation(.easeInOut(duration: 0.2), value: state.bolusProgress != nil)
+            .animation(.easeInOut(duration: 0.2), value: state.pendingMealTimeReminder != nil)
 
             multiUsePanel()
                 .frame(height: HomeLayout.statsBannerHeight)
