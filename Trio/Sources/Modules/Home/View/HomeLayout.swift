@@ -7,6 +7,14 @@ enum HomeLayout {
     static let headerHeight: CGFloat = 172
     /// meal panel slot (IOB / COB / delivery rate)
     static let mealSlotHeight: CGFloat = 44
+    /// air under the landscape chart's time labels: about the meal row's air above its
+    /// content, and enough to keep the labels clear of the home indicator
+    static let landscapeChartBottomInset: CGFloat = 14
+    /// extra inset for controls at a landscape edge the chart runs out to, clear of the
+    /// screen's rounded corner
+    static let landscapeCornerClearance: CGFloat = 16
+    /// extra inset for the rate pill and legend button at the landscape chart's trailing end
+    static let landscapeTrailingInset: CGFloat = 8
     /// shared slot for adjustment panel and bolus progress (was 8% of screen height)
     static let bottomPanelHeight: CGFloat = 60
     /// stats banner slot below the adjustment panel (multi-use panel later)

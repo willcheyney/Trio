@@ -91,6 +91,74 @@ extension Home.RootView {
     }
 
     @ViewBuilder private var liveMealPanel: some View {
+        if isLandscapeChart {
+            landscapeMealPanel
+        } else {
+            portraitMealPanel
+        }
+    }
+
+    /// Sideways the row tops a chart-only screen: IOB and COB sit together at the screen's
+    /// centre, and the rate takes the alarms bell's place on the right.
+    private var landscapeMealPanel: some View {
+        HStack {
+            Spacer()
+            basalRatePill
+                .padding(.trailing, landscapeTrailingInset)
+        }
+        .padding(.horizontal)
+        .overlay {
+            HStack(spacing: 32) {
+                landscapeInsulinOnBoard
+                landscapeCarbsOnBoard
+            }
+            .frame(maxWidth: .infinity)
+            // the row stops at the camera's inset but runs to the edge on the other side;
+            // spanning both makes its centre the screen's
+            .ignoresSafeArea(.container, edges: .horizontal)
+        }
+    }
+
+    private var landscapeInsulinOnBoard: some View {
+        HStack {
+            Image(systemName: "syringe.fill")
+                .font(.callout)
+                .foregroundColor(Color.insulin)
+            Text(insulinOnBoardText)
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Insulin on board"))
+        .accessibilityValue(Text(insulinOnBoardText))
+    }
+
+    private var landscapeCarbsOnBoard: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "fork.knife")
+                .font(.callout)
+                .foregroundColor(.loopYellow)
+            Text(carbsOnBoardText)
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Carbs on board"))
+        .accessibilityValue(Text(carbsOnBoardText))
+    }
+
+    private var insulinOnBoardText: String {
+        (Formatter.decimalFormatterWithTwoFractionDigits.string(from: state.currentIOB as NSNumber) ?? "0")
+            + String(localized: " U", comment: "Insulin unit")
+    }
+
+    private var carbsOnBoardText: String {
+        (
+            Formatter.decimalFormatterWithTwoFractionDigits.string(
+                from: NSNumber(value: state.enactedAndNonEnactedDeterminations.first?.cob ?? 0)
+            ) ?? "0"
+        ) + String(localized: " g", comment: "gram of carbs")
+    }
+
+    private var portraitMealPanel: some View {
         ZStack {
             // the carb value itself sits on the panel's midline; the icon hangs off it
             Text(

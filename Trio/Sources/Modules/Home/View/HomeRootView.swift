@@ -10,6 +10,8 @@ extension Home {
 
         @Environment(\.managedObjectContext) var moc
         @Environment(\.colorScheme) var colorScheme
+        @Environment(\.verticalSizeClass) var verticalSizeClass
+        @Environment(\.layoutDirection) var layoutDirection
         @Environment(AppState.self) var appState
 
         @State var state = StateModel()
@@ -51,6 +53,7 @@ extension Home {
         @State var chartReadoutDeterminationDate: Date? = nil
         /// Whether the readout owns the meal slot. The one thing the fade is keyed on.
         @State var isChartReadoutVisible = false
+        @State var cameraSide = LandscapeCameraSide()
 
         @FetchRequest(fetchRequest: OverrideStored.fetch(
             NSPredicate.lastActiveOverride,
@@ -64,6 +67,37 @@ extension Home {
             fetchLimit: 1
         )) var latestTempTarget: FetchedResults<TempTargetStored>
 
+        /// A phone on its side: Home shows only the meal row and the chart, full screen.
+        var isLandscapeChart: Bool { verticalSizeClass == .compact }
+
+        /// The side the camera is on while the landscape chart shows, in layout terms.
+        var landscapeCameraEdge: HorizontalEdge? {
+            guard isLandscapeChart, let side = cameraSide.side else { return nil }
+            let isLeft = side == .left
+            return isLeft == (layoutDirection == .leftToRight) ? .leading : .trailing
+        }
+
+        /// The landscape chart sets its own bottom margin and runs out to the side without the camera.
+        var landscapeChartBleedEdges: Edge.Set {
+            guard isLandscapeChart else { return [] }
+            switch landscapeCameraEdge {
+            case .leading: return [.bottom, .trailing]
+            case .trailing: return [.bottom, .leading]
+            case nil: return .bottom
+            }
+        }
+
+        /// Extra inset for what sits at the trailing end when it runs to the screen edge, where
+        /// the rounded corner would otherwise clip it.
+        var trailingCornerClearance: CGFloat {
+            landscapeChartBleedEdges.contains(.trailing) ? HomeLayout.landscapeCornerClearance : 0
+        }
+
+        /// Trailing inset sideways for the rate pill and legend button, corner clearance included.
+        var landscapeTrailingInset: CGFloat {
+            isLandscapeChart ? HomeLayout.landscapeTrailingInset + trailingCornerClearance : 0
+        }
+
         var historySFSymbol: String {
             if #available(iOS 17.0, *) {
                 return "book.pages"
@@ -74,10 +108,10 @@ extension Home {
 
         @ViewBuilder func mainChart(geo: GeometryProxy) -> some View {
             // the chart is the only flexible zone: it takes what the fixed slots leave over
-            let chartHeight = max(
-                geo.size.height - HomeLayout.headerHeight - HomeLayout.mealSlotHeight - HomeLayout.bottomZoneHeight,
-                HomeLayout.chartMinHeight
-            )
+            let fixedZonesHeight = isLandscapeChart
+                ? HomeLayout.mealSlotHeight + HomeLayout.landscapeChartBottomInset
+                : HomeLayout.headerHeight + HomeLayout.mealSlotHeight + HomeLayout.bottomZoneHeight
+            let chartHeight = max(geo.size.height - fixedZonesHeight, HomeLayout.chartMinHeight)
             ZStack {
                 MainChartView(
                     geo: geo,
@@ -121,27 +155,34 @@ extension Home {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                // borderless capsule (not a control); centered in the basal
-                // pane band so it clears the y-axis labels on every device size
-                if let basal = currentBasalReadout {
-                    HStack(spacing: 3) {
-                        if basal.isManual {
-                            Image(systemName: "hand.raised.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        Text(basal.label)
-                            .font(.system(size: 14, weight: .semibold))
-                            .fontDesign(.rounded)
-                    }
-                    .foregroundStyle(basal.isManual ? Color.loopManualTemp : Color.insulin)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .glassMaterialFill(Capsule())
-                    .frame(height: chartHeight * 0.10)
-                    .padding(.trailing, 16)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(basal.accessibilityLabel))
+                // centered in the basal pane band so it clears the y-axis labels on every
+                // device size; sideways it sits in the meal row instead, leaving the band clear
+                if !isLandscapeChart {
+                    basalRatePill
+                        .frame(height: chartHeight * 0.10)
+                        .padding(.trailing, 16 + trailingCornerClearance)
                 }
+            }
+        }
+
+        /// Borderless capsule (not a control) with the rate the pump delivers.
+        @ViewBuilder var basalRatePill: some View {
+            if let basal = currentBasalReadout {
+                HStack(spacing: 3) {
+                    if basal.isManual {
+                        Image(systemName: "hand.raised.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    Text(basal.label)
+                        .font(.system(size: 14, weight: .semibold))
+                        .fontDesign(.rounded)
+                }
+                .foregroundStyle(basal.isManual ? Color.loopManualTemp : Color.insulin)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .glassMaterialFill(Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(basal.accessibilityLabel))
             }
         }
 
@@ -195,8 +236,8 @@ extension Home {
             .buttonStyle(.plain)
             .contentShape(Circle())
             .padding(.bottom, 6)
-            // same trailing inset as the alarm bell in the meal row
-            .padding(.trailing, 16)
+            // same trailing inset as the alarm bell and rate pill in the meal row
+            .padding(.trailing, 16 + landscapeTrailingInset)
         }
 
         @ViewBuilder func mainViewElements(_ geo: GeometryProxy) -> some View {
@@ -221,7 +262,9 @@ extension Home {
             .overlay(alignment: .top) { pullToRefreshIndicator }
             // safe-area anchor: the tab bar can never cover the bottom controls
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomControls()
+                if !isLandscapeChart {
+                    bottomControls()
+                }
             }
             .background(appState.trioBackgroundColor(for: colorScheme))
             .onReceive(
@@ -239,27 +282,31 @@ extension Home {
 
         @ViewBuilder private func dashboardContent(_ geo: GeometryProxy) -> some View {
             VStack(spacing: 0) {
-                ZStack {
-                    if let apsManager = state.apsManager, let bluetoothManager = apsManager.bluetoothManager,
-                       bluetoothManager.bluetoothAuthorization != .authorized
-                    {
-                        BluetoothRequiredView()
-                    } else {
-                        HStack(alignment: .center, spacing: 0) {
-                            pumpView
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                // Hidden rather than swapped for another layout, so the chart keeps its
+                // identity, and with it the zoom and scroll position, across a rotation.
+                if !isLandscapeChart {
+                    ZStack {
+                        if let apsManager = state.apsManager, let bluetoothManager = apsManager.bluetoothManager,
+                           bluetoothManager.bluetoothAuthorization != .authorized
+                        {
+                            BluetoothRequiredView()
+                        } else {
+                            HStack(alignment: .center, spacing: 0) {
+                                pumpView
+                                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                            glucoseView
-                                .frame(width: 130)
+                                glucoseView
+                                    .frame(width: 130)
 
-                            rightHeaderPanel()
-                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                rightHeaderPanel()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            .padding(.horizontal, 20)
                         }
-                        .padding(.horizontal, 20)
                     }
+                    // fixed slot: header state changes never reflow the zones below
+                    .frame(height: HomeLayout.headerHeight)
                 }
-                // fixed slot: header state changes never reflow the zones below
-                .frame(height: HomeLayout.headerHeight)
 
                 mealPanel()
                     .frame(height: HomeLayout.mealSlotHeight)
@@ -271,6 +318,7 @@ extension Home {
 
                 mainChart(geo: geo)
             }
+            .padding(.bottom, isLandscapeChart ? HomeLayout.landscapeChartBottomInset : 0)
             .frame(maxWidth: .infinity)
         }
 
@@ -282,7 +330,9 @@ extension Home {
             }
             // no inline text input here; a stale keyboard inset must never shrink the zone budget
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            .ignoresSafeArea(.container, edges: landscapeChartBleedEdges)
             .onAppear {
+                cameraSide.start()
                 configureView()
             }
             .task {
@@ -290,6 +340,8 @@ extension Home {
             }
             .navigationTitle("Home")
             .navigationBarHidden(true)
+            .toolbar(isLandscapeChart ? .hidden : .visible, for: .tabBar)
+            .statusBarHidden(isLandscapeChart)
             .blur(radius: state.isLoopStatusPresented ? 3 : 0)
             .sheet(isPresented: $state.isLoopStatusPresented) {
                 LoopStatusView(state: state)
@@ -437,11 +489,13 @@ extension Home {
 
                 // fixed distance from the physical screen bottom; immune to
                 // safe-area changes (keyboard, accessories)
-                GeometryReader { geo in
-                    treatmentButton
-                        .position(treatmentButtonPosition(in: geo))
+                if !isLandscapeChart {
+                    GeometryReader { geo in
+                        treatmentButton
+                            .position(treatmentButtonPosition(in: geo))
+                    }
+                    .ignoresSafeArea(.all, edges: .bottom)
                 }
-                .ignoresSafeArea(.all, edges: .bottom)
             }
             .ignoresSafeArea(.container, edges: .bottom)
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -526,6 +580,12 @@ extension Home {
                 }
         }
 
+        private func updateLandscapePolicy() {
+            // the treatment tag is a momentary selection by the "+" button, never a real tab
+            guard selectedTab != RootView.treatmentTabTag else { return }
+            InterfaceOrientationPolicy.setHomeAllowsLandscape(selectedTab == 0 && state.landscapeChart)
+        }
+
         private var carbsRequiredBadgeValue: String? {
             guard let carbsRequired = state.enactedAndNonEnactedDeterminations.first?.carbsRequired,
                   state.showCarbsRequiredBadge
@@ -583,7 +643,9 @@ extension Home {
                 }
                 .tint(Color.tabBar)
 
-                treatmentButton
+                if !isLandscapeChart {
+                    treatmentButton
+                }
             }.ignoresSafeArea(.keyboard, edges: .bottom).blur(radius: state.waitForSuggestion ? 8 : 0)
                 .onChange(of: selectedTab) {
                     // reset only when leaving Settings; programmatic pushes survive the switch
@@ -600,6 +662,11 @@ extension Home {
                 if state.waitForSuggestion {
                     CustomProgressView(text: String(localized: "Updating IOB...", comment: "Progress text when updating IOB"))
                 }
+            }
+            .onChange(of: selectedTab, initial: true) { updateLandscapePolicy() }
+            .onChange(of: state.landscapeChart) { updateLandscapePolicy() }
+            .onDisappear {
+                InterfaceOrientationPolicy.setHomeAllowsLandscape(false)
             }
             .sheet(isPresented: $showQuickPickTreatmentsPicker) {
                 QuickPickTreatmentsView(
