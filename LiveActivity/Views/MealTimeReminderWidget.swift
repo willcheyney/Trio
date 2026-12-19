@@ -87,8 +87,14 @@ import WidgetKit
         var body: some View {
             switch context.state.mode {
             case let .countdown(countdown):
-                // A late render can arrive after the fire date; `max` keeps the range valid.
-                Text(timerInterval: Date.now ... max(Date.now, countdown.fireDate), countsDown: true)
+                Text(
+                    timerInterval: MealTimeReminderCountdown.range(
+                        start: context.attributes.metadata?.countdownStart,
+                        fireDate: countdown.fireDate,
+                        now: .now
+                    ),
+                    countsDown: true
+                )
                     .multilineTextAlignment(.trailing)
             case .paused:
                 Text("Paused")

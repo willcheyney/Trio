@@ -8,7 +8,7 @@ import Swinject
 
 struct PendingMealTimeReminder: Equatable, Codable {
     var fireDate: Date
-    /// When the countdown began, for its Nightscout note. Nil for one saved before this was kept.
+    /// When the countdown starts: once the bolus has finished delivering. Nil for one saved before this was kept.
     var startDate: Date?
     var carbs: Decimal
     var bolusAmount: Decimal
@@ -20,8 +20,14 @@ struct PendingMealTimeReminder: Equatable, Codable {
 protocol MealTimeReminderService: AnyObject {
     func requestAuthorization() async
 
-    /// Schedules the reminder `after` from now.
-    @discardableResult func scheduleEatReminder(after leadTime: TimeInterval, carbs: Decimal, bolusAmount: Decimal) async -> Bool
+    /// Schedules the reminder for `leadTime` after `countdownStart`, when a bolus finishes delivering; until
+    /// then its countdown holds at `leadTime`. A start already passed counts from now.
+    @discardableResult func scheduleEatReminder(
+        after leadTime: TimeInterval,
+        countingFrom countdownStart: Date,
+        carbs: Decimal,
+        bolusAmount: Decimal
+    ) async -> Bool
 
     @MainActor func cancelPendingReminders()
 
@@ -69,6 +75,7 @@ protocol MealTimeReminderService: AnyObject {
 
     @discardableResult func scheduleEatReminder(
         after leadTime: TimeInterval,
+        countingFrom countdownStart: Date,
         carbs: Decimal,
         bolusAmount: Decimal
     ) async -> Bool {
@@ -76,13 +83,20 @@ protocol MealTimeReminderService: AnyObject {
 
         await cancelPendingReminders()
 
+        let startDate = max(countdownStart, Date())
+        let fireDate = startDate.addingTimeInterval(leadTime)
+
         #if canImport(AlarmKit)
             if #available(iOS 26.0, *) {
-                if let alarmID = await scheduleAlarm(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount) {
-                    let now = Date()
+                if let alarmID = await scheduleAlarm(
+                    fireDate: fireDate,
+                    countdownStart: startDate,
+                    carbs: carbs,
+                    bolusAmount: bolusAmount
+                ) {
                     await setPendingReminder(PendingMealTimeReminder(
-                        fireDate: now.addingTimeInterval(leadTime),
-                        startDate: now,
+                        fireDate: fireDate,
+                        startDate: startDate,
                         carbs: carbs,
                         bolusAmount: bolusAmount,
                         alarmID: alarmID
@@ -93,11 +107,10 @@ protocol MealTimeReminderService: AnyObject {
             }
         #endif
 
-        issueEatAlert(leadTime: leadTime, carbs: carbs, bolusAmount: bolusAmount)
-        let now = Date()
+        issueEatAlert(fireDate: fireDate, carbs: carbs, bolusAmount: bolusAmount)
         await setPendingReminder(PendingMealTimeReminder(
-            fireDate: now.addingTimeInterval(leadTime),
-            startDate: now,
+            fireDate: fireDate,
+            startDate: startDate,
             carbs: carbs,
             bolusAmount: bolusAmount,
             alarmID: nil
@@ -195,8 +208,11 @@ protocol MealTimeReminderService: AnyObject {
     // MARK: - AlarmKit (iOS 26+)
 
     #if canImport(AlarmKit)
+        /// A timer to `fireDate`, set now so it goes off with Trio suspended; the countdown the widget shows
+        /// holds until `countdownStart`.
         @available(iOS 26.0, *) private func scheduleAlarm(
-            leadTime: TimeInterval,
+            fireDate: Date,
+            countdownStart: Date,
             carbs: Decimal,
             bolusAmount: Decimal
         ) async -> UUID? {
@@ -220,13 +236,14 @@ protocol MealTimeReminderService: AnyObject {
                 presentation: presentation,
                 metadata: MealTimeReminderMetadata(
                     carbs: NSDecimalNumber(decimal: carbs).doubleValue,
-                    bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue
+                    bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue,
+                    countdownStart: countdownStart
                 ),
                 tintColor: MealTimeReminderStyle.tint
             )
 
             let configuration = AlarmManager.AlarmConfiguration.timer(
-                duration: leadTime,
+                duration: max(fireDate.timeIntervalSinceNow, 1),
                 attributes: attributes,
                 sound: .default
             )
@@ -234,7 +251,7 @@ protocol MealTimeReminderService: AnyObject {
             do {
                 let alarmID = UUID()
                 _ = try await manager.schedule(id: alarmID, configuration: configuration)
-                debug(.bolus, "Meal-time reminder alarm scheduled for \(Int(leadTime / 60)) min")
+                debug(.bolus, "Meal-time reminder alarm scheduled: counts down from \(countdownStart), fires at \(fireDate)")
                 return alarmID
             } catch {
                 warning(.bolus, "Failed to schedule meal-time reminder alarm", error: error)
@@ -267,7 +284,7 @@ protocol MealTimeReminderService: AnyObject {
     /// Routes the reminder through Trio's alert pipeline: an in-app banner while the app is
     /// open, a time-sensitive notification otherwise. Cancellation goes through
     /// `retractAlert`, which also resets the throttler so an immediate re-issue isn't dropped.
-    private func issueEatAlert(leadTime: TimeInterval, carbs: Decimal, bolusAmount: Decimal) {
+    private func issueEatAlert(fireDate: Date, carbs: Decimal, bolusAmount: Decimal) {
         let content = Alert.Content(
             title: String(localized: "Meal-Time Reminder"),
             body: Self.reminderBody(carbs: carbs, bolusAmount: bolusAmount),
@@ -277,7 +294,7 @@ protocol MealTimeReminderService: AnyObject {
             identifier: Self.alertIdentifier,
             foregroundContent: content,
             backgroundContent: content,
-            trigger: .delayed(interval: max(leadTime, 1)),
+            trigger: .delayed(interval: max(fireDate.timeIntervalSinceNow, 1)),
             interruptionLevel: .timeSensitive,
             sound: .sound(name: "chime.caf")
         )

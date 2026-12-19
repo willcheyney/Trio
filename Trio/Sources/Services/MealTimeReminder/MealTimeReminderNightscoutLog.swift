@@ -27,8 +27,9 @@ import Foundation
         record(Entry(date: startDate, note: Self.note(for: reminder, startDate: startDate, cancelledAt: nil)))
     }
 
+    /// Nothing is written for one cancelled before its countdown started: the bolus never finished delivering.
     func reminderCancelled(_ reminder: PendingMealTimeReminder, at date: Date) {
-        guard let startDate = reminder.startDate else { return }
+        guard let startDate = reminder.startDate, date >= startDate else { return }
         record(Entry(date: startDate, note: Self.note(for: reminder, startDate: startDate, cancelledAt: date)))
     }
 

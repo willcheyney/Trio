@@ -22,6 +22,15 @@ enum MealTimeReminderSummary {
     }
 }
 
+enum MealTimeReminderCountdown {
+    /// The range for a counting-down `Text(timerInterval:)`: it shows the full length until `start`, when the
+    /// bolus has finished delivering, then counts down to `fireDate`. Kept valid for a render after `fireDate`.
+    static func range(start: Date?, fireDate: Date, now: Date) -> ClosedRange<Date> {
+        let end = max(now, fireDate)
+        return min(max(now, start ?? now), end) ... end
+    }
+}
+
 #if canImport(AlarmKit)
     import AlarmKit
     import SwiftUI
@@ -30,6 +39,9 @@ enum MealTimeReminderSummary {
         let carbs: Double
 
         let bolusAmount: Double
+
+        /// When the countdown starts: once the bolus has finished delivering.
+        let countdownStart: Date?
     }
 
     @available(iOS 26.0, *) enum MealTimeReminderStyle {

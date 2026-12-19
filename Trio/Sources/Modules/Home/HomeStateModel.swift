@@ -873,6 +873,8 @@ extension Home {
         func cancelBolus() {
             Task {
                 await apsManager.cancelBolus(nil)
+                // the meal-time reminder counts down from the end of this bolus, which is no longer coming
+                await mealTimeReminderService.cancelPendingReminders()
 
                 // perform determine basal sync, otherwise you have could end up with too much iob when opening the calculator again
                 try await apsManager.determineBasalSync()

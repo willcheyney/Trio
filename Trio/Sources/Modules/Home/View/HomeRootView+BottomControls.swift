@@ -540,11 +540,17 @@ extension Home.RootView {
 
             Spacer()
 
-            // `max` keeps the range valid if this renders after the fire date but before expiry clears it.
-            Text(timerInterval: Date.now ... max(Date.now, reminder.fireDate), countsDown: true)
-                .font(.title3.monospacedDigit().bold())
-                .foregroundStyle(.orange)
-                .accessibilityLabel(Text("Time until you can eat"))
+            Text(
+                timerInterval: MealTimeReminderCountdown.range(
+                    start: reminder.startDate,
+                    fireDate: reminder.fireDate,
+                    now: .now
+                ),
+                countsDown: true
+            )
+            .font(.title3.monospacedDigit().bold())
+            .foregroundStyle(.orange)
+            .accessibilityLabel(Text("Time until you can eat"))
 
             Button {
                 state.cancelMealTimeReminder()

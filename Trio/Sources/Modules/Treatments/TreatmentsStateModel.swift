@@ -89,15 +89,14 @@ extension Treatments {
 
         var sweetMeals: Bool = false
         var sweetMealFactor: Decimal = 0
-        var mealTimeReminderEnabled: Bool = false
         var useSuperBolus: Bool = false
         var superBolusInsulin: Decimal = 0
 
+        /// The reminder length from settings; 0 when the meal-time reminder is off.
         var mealTimeReminderMinutes: Decimal = 0
 
-        /// Preset lead times offered as quick buttons next to the picker; configured in the
-        /// bolus calculator settings.
-        var mealTimeReminderPresets: [Decimal] = [15, 30]
+        /// Carbs dated further back than this before the sheet opened were eaten already, so start no reminder.
+        private static let reminderBackdateTolerance: TimeInterval = 5 * 60
 
         var meal: [CarbsEntry]?
         var carbs: Decimal = 0
@@ -250,10 +249,6 @@ extension Treatments {
 
             broadcaster?.unregister(DeterminationObserver.self, observer: self)
             broadcaster?.unregister(BolusFailureObserver.self, observer: self)
-
-            // Leave any scheduled alarm alone: this runs on dismissal, when a just-set
-            // meal-time reminder starts counting down.
-            mealTimeReminderMinutes = 0
         }
 
         private func setupBolusStateConcurrently() {
@@ -366,10 +361,7 @@ extension Treatments {
             fattyMealFactor = settings.settings.fattyMealFactor
             sweetMeals = settings.settings.sweetMeals
             sweetMealFactor = settings.settings.sweetMealFactor
-            mealTimeReminderEnabled = settings.settings.mealTimeReminderEnabled
-            mealTimeReminderMinutes = 0
-
-            mealTimeReminderPresets = TrioSettings.normalizedMealTimeReminderPresets(settings.settings.mealTimeReminderPresets)
+            mealTimeReminderMinutes = settings.settings.mealTimeReminderEnabled ? settings.settings.mealTimeReminderMinutes : 0
             displayPresets = settings.settings.displayPresets
             confirmBolus = settings.settings.confirmBolus
             forecastDisplayType = settings.settings.forecastDisplayType
@@ -513,7 +505,9 @@ extension Treatments {
                 let isCarbsPresent = carbs > 0
                 let isFatPresent = fat > 0
                 let isProteinPresent = protein > 0
-                let reminderArmed = mealTimeReminderMinutes > 0
+                // Only a meal bolus: a pump bolus with carbs in the same entry, the carbs not dated in the past.
+                let reminderArmed = mealTimeReminderMinutes > 0 && isInsulinGiven && isCarbsPresent && !externalInsulin &&
+                    date >= defaultDate.addingTimeInterval(-Self.reminderBackdateTolerance)
 
                 let leadTime = TimeInterval(Double(mealTimeReminderMinutes) * 60)
 
@@ -529,20 +523,12 @@ extension Treatments {
                     if delivered, reminderArmed {
                         await mealTimeReminderService.scheduleEatReminder(
                             after: leadTime,
+                            countingFrom: pumpBolusDeliveryEnd(),
                             carbs: carbs,
                             bolusAmount: amount
                         )
                     }
                 } else {
-                    // No insulin: with the reminder set this is a standalone timer over the
-                    // entered meal (or no meal at all), so start it right away.
-                    if reminderArmed {
-                        await mealTimeReminderService.scheduleEatReminder(
-                            after: leadTime,
-                            carbs: carbs,
-                            bolusAmount: 0
-                        )
-                    }
                     hideModal()
                     return
                 }
@@ -565,6 +551,17 @@ extension Treatments {
         }
 
         // MARK: - Insulin
+
+        /// When the pump finishes delivering the bolus it just accepted: its own end time while it reports the bolus
+        /// in progress, otherwise its estimate for the amount sent.
+        private func pumpBolusDeliveryEnd() -> Date {
+            let pumpManager = apsManager.pumpManager
+            if case let .inProgress(dose) = pumpManager?.status.bolusState {
+                return dose.endDate
+            }
+            let duration = pumpManager?.estimatedDuration(toBolus: Double(min(amount, maxBolus))) ?? 0
+            return Date().addingTimeInterval(duration)
+        }
 
         /// - Returns: `true` if the insulin was delivered (pump) or logged (external).
         private func handleInsulin(isExternal: Bool) async -> Bool {
