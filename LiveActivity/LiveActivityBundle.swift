@@ -9,5 +9,6 @@ import WidgetKit
                 MealTimeReminderWidget()
             }
         #endif
+        GlucoseWidget()
     }
 }
