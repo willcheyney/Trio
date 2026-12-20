@@ -31,6 +31,7 @@ final class SpyAlertManager: TrioAlertManager {
 
     // MARK: - No-op stubs
 
+    func isAlertActive(identifier _: Alert.Identifier) -> Bool { false }
     func register(responder _: AlertResponder, for _: String) {}
     func register(soundVendor _: AlertSoundVendor, for _: String) {}
     func unregister(managerIdentifier _: String) {}

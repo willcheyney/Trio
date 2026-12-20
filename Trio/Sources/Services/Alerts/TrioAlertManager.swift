@@ -20,6 +20,8 @@ extension LoopKit.Alert {
 protocol TrioAlertManager: AnyObject {
     func issueAlert(_ alert: Alert)
     func retractAlert(identifier: Alert.Identifier)
+    /// False once the alert has been acknowledged or retracted, or if it was never delivered.
+    func isAlertActive(identifier: Alert.Identifier) -> Bool
     /// Re-presents unacknowledged history alerts after a cold start — the
     /// in-app presentation state dies with the process, but the history
     /// entry and the OS-side notifications survive.

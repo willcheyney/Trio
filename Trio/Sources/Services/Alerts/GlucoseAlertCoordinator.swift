@@ -20,7 +20,8 @@ import Swinject
 ///
 /// Throttling + snooze are inherited from `TrioAlertManager.issueAlert`. The
 /// coordinator additionally tracks per-alarm firing state so it can retract
-/// the alert when the condition recovers (no flap-spam).
+/// the alert when the condition recovers (no flap-spam). A firing alarm left
+/// unanswered goes off again every `repeatInterval` while it still breaches.
 final class GlucoseAlertCoordinator: Injectable {
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var glucoseStorage: GlucoseStorage!
@@ -30,6 +31,8 @@ final class GlucoseAlertCoordinator: Injectable {
 
     private let evaluationQueue = DispatchQueue(label: "GlucoseAlertCoordinator.queue")
     private var firingAlertIDs: Set<UUID> = []
+    /// When each alarm last went off. Only touched on `evaluationQueue`.
+    private var lastIssuedAt: [UUID: Date] = [:]
     private var subscriptions = Set<AnyCancellable>()
     @SyncAccess private var alertsSnapshot: [GlucoseAlert] = []
     @SyncAccess private var configurationSnapshot = GlucoseAlertConfiguration()
@@ -37,6 +40,17 @@ final class GlucoseAlertCoordinator: Injectable {
     /// 5 mg/dL recovery margin before we retract a fired alert. Prevents flap
     /// at the threshold boundary.
     static let recoveryMarginMgDL: Decimal = 5
+
+    /// How often a firing alarm goes off again while it is neither acknowledged nor snoozed.
+    static let repeatInterval: TimeInterval = 10 * 60
+    /// Slack for CGM reading jitter, so a reading that lands a few seconds early still repeats on time
+    /// rather than a whole reading later.
+    static let repeatTolerance: TimeInterval = 30
+
+    static func isRepeatDue(lastIssuedAt: Date?, now: Date) -> Bool {
+        guard let lastIssuedAt else { return false }
+        return now.timeIntervalSince(lastIssuedAt) >= repeatInterval - repeatTolerance
+    }
 
     /// Pure breach predicate. Low family (low/urgentLow/forecastedLow) breaches
     /// when the value is at or below threshold; high breaches at or above.
@@ -410,8 +424,16 @@ final class GlucoseAlertCoordinator: Injectable {
     /// so `firingAlertIDs` is serialized without an extra `.sync` hop.
     private func fireIfNeeded(_ alarm: GlucoseAlert, valueMgDL: Decimal) {
         dispatchPrecondition(condition: .onQueue(evaluationQueue))
-        guard !firingAlertIDs.contains(alarm.id) else { return }
+        let now = Date()
+        if firingAlertIDs.contains(alarm.id) {
+            // Acknowledging the alert ends the repeats; snoozing clears its firing state, so it starts afresh.
+            guard Self.isRepeatDue(lastIssuedAt: lastIssuedAt[alarm.id], now: now),
+                  trioAlertManager.isAlertActive(identifier: alertID(for: alarm))
+            else { return }
+            debug(.alerts, "GlucoseAlertCoordinator: \(alarm.type.rawValue) unanswered, repeating")
+        }
         firingAlertIDs.insert(alarm.id)
+        lastIssuedAt[alarm.id] = now
 
         let title = alarm.name.isEmpty ? alarm.type.displayName : alarm.name
         let body = bodyText(for: alarm, valueMgDL: valueMgDL)
@@ -435,6 +457,7 @@ final class GlucoseAlertCoordinator: Injectable {
         dispatchPrecondition(condition: .onQueue(evaluationQueue))
         guard firingAlertIDs.contains(alarm.id) else { return }
         firingAlertIDs.remove(alarm.id)
+        lastIssuedAt[alarm.id] = nil
         trioAlertManager.retractAlert(identifier: alertID(for: alarm))
     }
 
