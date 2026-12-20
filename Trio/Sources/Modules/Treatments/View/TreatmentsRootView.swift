@@ -124,6 +124,11 @@ extension Treatments {
             }
         }
 
+        /// Only a bolus with carbs, entered together, starts a meal-time reminder.
+        private var isMealBolusEntered: Bool {
+            state.mealTimeReminderEnabled && state.carbs > 0 && state.amount > 0
+        }
+
         private var reminderMinutesBinding: Binding<Int> {
             Binding(
                 get: { Int(truncating: state.mealTimeReminderMinutes as NSNumber) },
@@ -446,7 +451,7 @@ extension Treatments {
                                 bolusSection
                             }
                             .listRowBackground(Color.chart)
-                            .onChange(of: state.mealTimeReminderEnabled && state.carbs > 0 && state.amount > 0, initial: true) { _, shows in
+                            .onChange(of: isMealBolusEntered, initial: true) { _, shows in
                                 // Set inside an animation so the list animates the row in and out; a plain change
                                 // from the text field does not.
                                 withAnimation(.easeInOut(duration: 0.25)) { showsMealTimeReminder = shows }
