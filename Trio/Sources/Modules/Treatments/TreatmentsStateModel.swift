@@ -513,7 +513,8 @@ extension Treatments {
                 let isCarbsPresent = carbs > 0
                 let isFatPresent = fat > 0
                 let isProteinPresent = protein > 0
-                let reminderArmed = mealTimeReminderMinutes > 0
+                // Only an entry with carbs: a correction bolus or an empty entry starts no reminder.
+                let reminderArmed = mealTimeReminderMinutes > 0 && isCarbsPresent
 
                 let leadTime = TimeInterval(Double(mealTimeReminderMinutes) * 60)
 
@@ -535,8 +536,7 @@ extension Treatments {
                         )
                     }
                 } else {
-                    // No insulin: with the reminder set this is a standalone timer over the
-                    // entered meal (or no meal at all), so start it right away.
+                    // No insulin: carbs alone start the reminder right away.
                     if reminderArmed {
                         await mealTimeReminderService.scheduleEatReminder(
                             after: leadTime,

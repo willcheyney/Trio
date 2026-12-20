@@ -744,11 +744,7 @@ extension Treatments {
             case (false, false, true):
                 return Text("Log FPU")
             default:
-                return Text(
-                    state.mealTimeReminderMinutes > 0
-                        ? String(localized: "Start Meal-Time Reminder")
-                        : String(localized: "Continue Without Treatment")
-                )
+                return Text("Continue Without Treatment")
             }
         }
 
