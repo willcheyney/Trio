@@ -123,6 +123,10 @@ extension Treatments {
             }
         }
 
+        private var showsMealTimeReminder: Bool {
+            state.mealTimeReminderEnabled && state.carbs > 0
+        }
+
         private var reminderMinutesBinding: Binding<Int> {
             Binding(
                 get: { Int(truncating: state.mealTimeReminderMinutes as NSNumber) },
@@ -341,7 +345,7 @@ extension Treatments {
             }
             .id(FocusedField.bolus)
 
-            if state.mealTimeReminderEnabled, state.carbs > 0 {
+            if showsMealTimeReminder {
                 mealTimeReminderRow()
             }
 
@@ -443,7 +447,9 @@ extension Treatments {
 
                             Section {
                                 bolusSection
-                            }.listRowBackground(Color.chart)
+                            }
+                            .listRowBackground(Color.chart)
+                            .animation(.easeInOut(duration: 0.25), value: showsMealTimeReminder)
 
                             treatmentButton
                         }
