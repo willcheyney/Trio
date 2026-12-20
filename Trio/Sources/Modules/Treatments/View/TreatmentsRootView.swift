@@ -130,42 +130,22 @@ extension Treatments {
             )
         }
 
-        /// Unchecking the box is the "off" state (minutes = 0), which all the downstream scheduling logic keys off.
-        private var remindMeToEatBinding: Binding<Bool> {
-            Binding(
-                get: { state.mealTimeReminderMinutes > 0 },
-                set: { isOn in
-                    if isOn, state.mealTimeReminderMinutes <= 0 {
-                        state.mealTimeReminderMinutes = StateModel.defaultMealTimeReminderMinutes
-                    } else if !isOn {
-                        state.mealTimeReminderMinutes = 0
-                    }
+        /// "Remind Me to Eat" menu: Off (0, which all the downstream scheduling logic keys off) or a length,
+        /// set to the default each time the calculator opens.
+        private func mealTimeReminderRow() -> some View {
+            Picker("Remind Me to Eat", selection: reminderMinutesBinding) {
+                Text("Off").tag(0)
+                ForEach(StateModel.mealTimeReminderChoices, id: \.self) { minutes in
+                    Text("\(minutes) " + String(localized: "min", comment: "Units for meal-time reminder lead time"))
+                        .tag(minutes)
                 }
-            )
-        }
-
-        /// "Remind Me to Eat" row: a checkbox, checked each time the calculator opens, and a menu of lengths.
-        @ViewBuilder private func mealTimeReminderRow() -> some View {
-            HStack {
-                Text("Remind Me to Eat")
-                Spacer()
-                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
             }
+            .pickerStyle(.menu)
             .task(id: state.mealTimeReminderMinutes > 0) {
                 // Ask for the alarm permission only while a reminder is armed.
                 if state.mealTimeReminderMinutes > 0 {
                     await state.mealTimeReminderService.requestAuthorization()
                 }
-            }
-
-            if state.mealTimeReminderMinutes > 0 {
-                Picker("Reminder Length", selection: reminderMinutesBinding) {
-                    ForEach(StateModel.mealTimeReminderChoices, id: \.self) { minutes in
-                        Text("\(minutes) " + String(localized: "min", comment: "Units for meal-time reminder lead time"))
-                            .tag(minutes)
-                    }
-                }
-                .pickerStyle(.menu)
             }
         }
 
