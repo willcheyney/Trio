@@ -83,6 +83,8 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var confirmBolus: Bool = false
     var enableQuickPickTreatments: Bool = false
     var useLiveActivity: Bool = false
+    /// The meal-time reminder's countdown on the Lock Screen and in the Dynamic Island, separate from `useLiveActivity`.
+    var mealTimeReminderLiveActivity: Bool = true
     var lockScreenView: LockScreenView = .simple
     var smartStackView: LockScreenView = .simple
     var liveActivitySimpleFontSize: LiveActivityFontSize = .large
@@ -399,6 +401,10 @@ extension TrioSettings: Decodable {
 
         if let useLiveActivity = try? container.decode(Bool.self, forKey: .useLiveActivity) {
             settings.useLiveActivity = useLiveActivity
+        }
+
+        if let mealTimeReminderLiveActivity = try? container.decode(Bool.self, forKey: .mealTimeReminderLiveActivity) {
+            settings.mealTimeReminderLiveActivity = mealTimeReminderLiveActivity
         }
 
         if let lockScreenView = try? container.decode(LockScreenView.self, forKey: .lockScreenView) {

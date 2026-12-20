@@ -37,6 +37,7 @@ protocol MealTimeReminderService: AnyObject {
 @Observable final class BaseMealTimeReminderService: MealTimeReminderService, Injectable {
     @ObservationIgnored @Injected() private var trioAlertManager: TrioAlertManager!
     @ObservationIgnored @Injected() private var nightscoutManager: NightscoutManager!
+    @ObservationIgnored @Injected() private var settingsManager: SettingsManager!
     @MainActor @ObservationIgnored private lazy var nightscoutLog = MealTimeReminderNightscoutLog { [weak self] note, date in
         await self?.nightscoutManager.uploadNoteTreatment(note: note, date: date) ?? false
     }
@@ -208,8 +209,9 @@ protocol MealTimeReminderService: AnyObject {
     // MARK: - AlarmKit (iOS 26+)
 
     #if canImport(AlarmKit)
-        /// A timer to `fireDate`, set now so it goes off with Trio suspended; the countdown the widget shows
-        /// holds until `countdownStart`.
+        /// An alarm at `fireDate`, set now so it goes off with Trio suspended. With the reminder's Live Activity on
+        /// it is a timer, whose countdown the widget holds until `countdownStart`; otherwise a plain alarm, which
+        /// shows nothing until it goes off.
         @available(iOS 26.0, *) private func scheduleAlarm(
             fireDate: Date,
             countdownStart: Date,
@@ -227,9 +229,10 @@ protocol MealTimeReminderService: AnyObject {
                 return nil
             }
 
+            let showsCountdown = settingsManager.settings.mealTimeReminderLiveActivity
             let presentation = AlarmPresentation(
                 alert: makeAlert(),
-                countdown: AlarmPresentation.Countdown(title: "Time to eat in")
+                countdown: showsCountdown ? AlarmPresentation.Countdown(title: "Time to eat in") : nil
             )
 
             let attributes = AlarmAttributes<MealTimeReminderMetadata>(
@@ -242,11 +245,17 @@ protocol MealTimeReminderService: AnyObject {
                 tintColor: MealTimeReminderStyle.tint
             )
 
-            let configuration = AlarmManager.AlarmConfiguration.timer(
-                duration: max(fireDate.timeIntervalSinceNow, 1),
-                attributes: attributes,
-                sound: .default
-            )
+            let configuration = showsCountdown
+                ? AlarmManager.AlarmConfiguration.timer(
+                    duration: max(fireDate.timeIntervalSinceNow, 1),
+                    attributes: attributes,
+                    sound: .default
+                )
+                : AlarmManager.AlarmConfiguration.alarm(
+                    schedule: .fixed(fireDate),
+                    attributes: attributes,
+                    sound: .default
+                )
 
             do {
                 let alarmID = UUID()

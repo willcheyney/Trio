@@ -10,6 +10,7 @@ extension LiveActivitySettings {
         @State private var shouldDisplayHintLockScreen: Bool = false
         @State private var shouldDisplayHintSmartStack: Bool = false
         @State private var shouldDisplayHintGlucoseForecasts: Bool = false
+        @State private var shouldDisplayHintMealTimeReminder: Bool = false
         @State var hintDetent = PresentationDetent.large
         @State var selectedVerboseHint: AnyView?
         @State var hintLabel: String?
@@ -81,6 +82,33 @@ extension LiveActivitySettings {
                             }
                         },
                         headerText: String(localized: "Display Live Data From Trio")
+                    )
+
+                    SettingInputSection(
+                        decimalValue: $decimalPlaceholder,
+                        booleanValue: $state.mealTimeReminderLiveActivity,
+                        shouldDisplayHint: $shouldDisplayHintMealTimeReminder,
+                        selectedVerboseHint: Binding(
+                            get: { selectedVerboseHint },
+                            set: {
+                                selectedVerboseHint = $0.map { AnyView($0) }
+                                hintLabel = String(localized: "Meal-Time Reminder Live Activity")
+                            }
+                        ),
+                        units: state.units,
+                        type: .boolean,
+                        label: String(localized: "Meal-Time Reminder Live Activity"),
+                        miniHint: String(localized: "Show the meal-time reminder countdown on Lock Screen and Dynamic Island."),
+                        verboseHint: VStack(alignment: .leading, spacing: 10) {
+                            Text("Default: ON").bold()
+                            Text(
+                                "Shows the time left until you can eat while a meal-time reminder runs. It is separate from Enable Live Activity, so either can be on without the other."
+                            )
+                            Text(
+                                "When off, the alarm still goes off when it is time to eat; only the countdown is hidden. It needs Trio to be allowed to use alarms."
+                            )
+                        },
+                        headerText: String(localized: "Meal-Time Reminder")
                     )
 
                     if state.useLiveActivity {

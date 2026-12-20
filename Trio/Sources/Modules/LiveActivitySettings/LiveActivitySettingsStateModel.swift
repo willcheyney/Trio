@@ -7,6 +7,7 @@ extension LiveActivitySettings {
 
         @Published var units: GlucoseUnits = .mgdL
         @Published var useLiveActivity = false
+        @Published var mealTimeReminderLiveActivity = true
         @Published var lockScreenView: LockScreenView = .simple
         @Published var smartStackView: LockScreenView = .simple
         @Published var displayGlucoseForecasts = false
@@ -17,6 +18,9 @@ extension LiveActivitySettings {
         override func subscribe() {
             units = settingsManager.settings.units
             subscribeSetting(\.useLiveActivity, on: $useLiveActivity) { useLiveActivity = $0 }
+            subscribeSetting(\.mealTimeReminderLiveActivity, on: $mealTimeReminderLiveActivity) {
+                mealTimeReminderLiveActivity = $0
+            }
             subscribeSetting(\.lockScreenView, on: $lockScreenView) { lockScreenView = $0 }
             subscribeSetting(\.smartStackView, on: $smartStackView) { smartStackView = $0 }
             subscribeSetting(\.displayGlucoseForecasts, on: $displayGlucoseForecasts) { displayGlucoseForecasts = $0 }
