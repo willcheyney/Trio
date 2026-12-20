@@ -198,7 +198,7 @@ extension BolusCalculatorConfig {
                                     "Enabling this option adds a \"Remind Me to Eat\" row to the bolus calculator, with a menu of 5 to 30 minutes."
                                 )
                                 Text(
-                                    "Set how many minutes before eating you want to bolus. The reminder starts at 15 minutes for each meal; choose Off to skip it. It only runs for a bolus entered with carbs. Once the bolus has finished delivering, an alarm counts down until it is time to eat."
+                                    "Set how many minutes before eating you want to bolus. The reminder starts at 15 minutes for each meal; choose Off to skip it. It only runs for a pump bolus entered with carbs, not for carbs alone, a correction bolus, external insulin or carbs dated more than 5 minutes earlier. Once the bolus has finished delivering, an alarm counts down until it is time to eat."
                                 )
                             },
                             label: String(localized: "Enable Meal-Time Reminder Option")

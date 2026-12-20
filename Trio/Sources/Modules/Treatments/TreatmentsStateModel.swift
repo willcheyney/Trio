@@ -100,6 +100,16 @@ extension Treatments {
         static let mealTimeReminderChoices = Array(stride(from: 5, through: 30, by: 5))
         /// The reminder is on, at this length, each time the calculator opens.
         static let defaultMealTimeReminderMinutes: Decimal = 15
+        /// Carbs dated further back than this before the sheet opened were eaten already.
+        private static let reminderBackdateTolerance: TimeInterval = 5 * 60
+
+        /// Only a meal bolus starts a meal-time reminder: a pump bolus with carbs in the same entry, the carbs not
+        /// dated in the past. Carbs alone, such as a hypo treatment, a correction bolus or logged external insulin
+        /// start none.
+        var isMealBolusEntered: Bool {
+            amount > 0 && carbs > 0 && !externalInsulin &&
+                date >= defaultDate.addingTimeInterval(-Self.reminderBackdateTolerance)
+        }
 
         var meal: [CarbsEntry]?
         var carbs: Decimal = 0
@@ -513,9 +523,7 @@ extension Treatments {
                 let isCarbsPresent = carbs > 0
                 let isFatPresent = fat > 0
                 let isProteinPresent = protein > 0
-                // Only a meal bolus: insulin and carbs in the same entry. Carbs alone, such as a hypo treatment,
-                // or a correction bolus start no reminder.
-                let reminderArmed = mealTimeReminderMinutes > 0 && isInsulinGiven && isCarbsPresent
+                let reminderArmed = mealTimeReminderMinutes > 0 && isMealBolusEntered
 
                 let leadTime = TimeInterval(Double(mealTimeReminderMinutes) * 60)
 
@@ -531,7 +539,7 @@ extension Treatments {
                     if delivered, reminderArmed {
                         await mealTimeReminderService.scheduleEatReminder(
                             after: leadTime,
-                            countingFrom: externalInsulin ? Date() : pumpBolusDeliveryEnd(),
+                            countingFrom: pumpBolusDeliveryEnd(),
                             carbs: carbs,
                             bolusAmount: amount
                         )
