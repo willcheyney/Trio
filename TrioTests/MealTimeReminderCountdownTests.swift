@@ -15,6 +15,16 @@ import Testing
         #expect(range == start ... fireDate)
     }
 
+    @Test("Holds at the whole length when the alarm fires a moment late") func testHoldsAtWholeLength() {
+        let start = now.addingTimeInterval(90)
+        let fireDate = start.addingTimeInterval(15 * 60 + 0.004)
+
+        let range = MealTimeReminderCountdown.range(start: start, fireDate: fireDate, now: now)
+
+        #expect(range.upperBound.timeIntervalSince(range.lowerBound) == 15 * 60)
+        #expect(range.upperBound == fireDate)
+    }
+
     @Test("Counts down from now once delivery has ended") func testCountsDownAfterDelivery() {
         let start = now.addingTimeInterval(-60)
         let fireDate = start.addingTimeInterval(15 * 60)

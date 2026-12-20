@@ -27,7 +27,11 @@ enum MealTimeReminderCountdown {
     /// bolus has finished delivering, then counts down to `fireDate`. Kept valid for a render after `fireDate`.
     static func range(start: Date?, fireDate: Date, now: Date) -> ClosedRange<Date> {
         let end = max(now, fireDate)
-        return min(max(now, start ?? now), end) ... end
+        let start = min(max(now, start ?? now), end)
+        guard start > now else { return start ... end }
+        // AlarmKit sets the fire date a moment after the reminder was worked out, and the text rounds that
+        // fraction of a second up, which showed a 15-minute reminder as 15:01 while it held.
+        return end.addingTimeInterval(-end.timeIntervalSince(start).rounded()) ... end
     }
 }
 
