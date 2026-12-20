@@ -132,7 +132,7 @@ extension Treatments {
 
         /// "Remind Me to Eat" menu: Off (0, which all the downstream scheduling logic keys off) or a length,
         /// set to the default each time the calculator opens. Only an entry with carbs starts a reminder, so it is
-        /// disabled until carbs are entered.
+        /// shown once carbs are entered.
         private func mealTimeReminderRow() -> some View {
             Picker("Remind Me to Eat", selection: reminderMinutesBinding) {
                 Text("Off").tag(0)
@@ -142,7 +142,6 @@ extension Treatments {
                 }
             }
             .pickerStyle(.menu)
-            .disabled(state.carbs <= 0)
             .task(id: state.mealTimeReminderMinutes > 0) {
                 // Ask for the alarm permission only while a reminder is armed.
                 if state.mealTimeReminderMinutes > 0 {
@@ -342,7 +341,7 @@ extension Treatments {
             }
             .id(FocusedField.bolus)
 
-            if state.mealTimeReminderEnabled {
+            if state.mealTimeReminderEnabled, state.carbs > 0 {
                 mealTimeReminderRow()
             }
 
