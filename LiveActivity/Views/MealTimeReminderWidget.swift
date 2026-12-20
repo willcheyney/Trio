@@ -87,15 +87,19 @@ import WidgetKit
         var body: some View {
             switch context.state.mode {
             case let .countdown(countdown):
-                Text(
-                    timerInterval: MealTimeReminderCountdown.range(
-                        start: context.attributes.metadata?.countdownStart,
-                        fireDate: countdown.fireDate,
-                        now: .now
-                    ),
-                    countsDown: true
+                let range = MealTimeReminderCountdown.range(
+                    start: context.attributes.metadata?.countdownStart,
+                    fireDate: countdown.fireDate,
+                    now: .now
                 )
-                    .multilineTextAlignment(.trailing)
+                // A timer text takes all the width it is offered, which stretched the compact Dynamic Island
+                // across the screen. Sized to a clock face of its longest reading instead.
+                Text(range.upperBound.timeIntervalSince(range.lowerBound) >= 3600 ? "0:00:00" : "00:00")
+                    .hidden()
+                    .overlay(alignment: .trailing) {
+                        Text(timerInterval: range, countsDown: true)
+                            .multilineTextAlignment(.trailing)
+                    }
             case .paused:
                 Text("Paused")
             case .alert:
