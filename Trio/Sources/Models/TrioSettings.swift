@@ -16,14 +16,8 @@ enum BolusShortcutLimit: String, JSON, CaseIterable, Identifiable {
 }
 
 struct TrioSettings: JSON, Equatable, Encodable {
-    /// Maximum number of meal-time reminder preset buttons offered in the bolus calculator.
-    static let mealTimeReminderPresetLimit = 3
-
-    /// Drops non-positive and duplicate entries, sorts, and caps to `mealTimeReminderPresetLimit`.
-    static func normalizedMealTimeReminderPresets(_ presets: [Decimal]) -> [Decimal] {
-        let normalized = Array(Set(presets.filter { $0 > 0 })).sorted()
-        return Array(normalized.prefix(mealTimeReminderPresetLimit))
-    }
+    /// The meal-time reminder lengths offered, in minutes.
+    static let mealTimeReminderMinutesRange = 1 ... 45
 
     var units: GlucoseUnits = .mgdL
     var dosingMode: DosingMode = .open
@@ -83,7 +77,6 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var sweetMeals: Bool = false
     var sweetMealFactor: Decimal = 1
     var mealTimeReminderEnabled: Bool = false
-    var mealTimeReminderPresets: [Decimal] = [15, 30]
     /// How long after a meal bolus finishes delivering the meal-time reminder goes off.
     var mealTimeReminderMinutes: Decimal = 15
     var displayPresets: Bool = true
@@ -252,12 +245,9 @@ extension TrioSettings: Decodable {
             settings.mealTimeReminderEnabled = mealTimeReminderEnabled
         }
 
-        if let mealTimeReminderPresets = try? container.decode([Decimal].self, forKey: .mealTimeReminderPresets) {
-            settings.mealTimeReminderPresets = TrioSettings.normalizedMealTimeReminderPresets(mealTimeReminderPresets)
-        }
-
-        if let mealTimeReminderMinutes = try? container.decode(Decimal.self, forKey: .mealTimeReminderMinutes) {
-            settings.mealTimeReminderMinutes = mealTimeReminderMinutes
+        if let mealTimeReminderMinutes = try? container.decode(Int.self, forKey: .mealTimeReminderMinutes) {
+            let range = TrioSettings.mealTimeReminderMinutesRange
+            settings.mealTimeReminderMinutes = Decimal(min(max(mealTimeReminderMinutes, range.lowerBound), range.upperBound))
         }
 
         if let overrideFactor = try? container.decode(Decimal.self, forKey: .overrideFactor) {

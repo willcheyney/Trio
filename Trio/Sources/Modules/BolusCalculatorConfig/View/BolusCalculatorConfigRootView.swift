@@ -17,6 +17,13 @@ extension BolusCalculatorConfig {
         @Environment(\.colorScheme) var colorScheme
         @Environment(AppState.self) var appState
 
+        private var reminderMinutes: Binding<Int> {
+            Binding(
+                get: { Int(truncating: state.mealTimeReminderMinutes as NSNumber) },
+                set: { state.mealTimeReminderMinutes = Decimal($0) }
+            )
+        }
+
         var body: some View {
             List {
                 SettingInputSection(
@@ -211,14 +218,11 @@ extension BolusCalculatorConfig {
 
                 if state.mealTimeReminderEnabled {
                     Section {
-                        PickerSettingRow(
-                            label: String(localized: "Reminder Length"),
-                            decimalValue: $state.mealTimeReminderMinutes,
-                            setting: PickerSettingsProvider.shared.settings.mealTimeReminderPreset,
-                            units: state.units
-                        )
-                    } footer: {
-                        Text("Minutes from the end of the bolus until it is time to eat.")
+                        Picker("Reminder Length", selection: reminderMinutes) {
+                            ForEach(TrioSettings.mealTimeReminderMinutesRange, id: \.self) { minutes in
+                                Text("\(minutes) min").tag(minutes)
+                            }
+                        }
                     }
                     .listRowBackground(Color.chart)
                 }
