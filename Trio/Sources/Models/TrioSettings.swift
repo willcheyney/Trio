@@ -16,9 +16,6 @@ enum BolusShortcutLimit: String, JSON, CaseIterable, Identifiable {
 }
 
 struct TrioSettings: JSON, Equatable, Encodable {
-    /// The meal-time reminder lengths offered, in minutes.
-    static let mealTimeReminderMinutesRange = 1 ... 45
-
     var units: GlucoseUnits = .mgdL
     var dosingMode: DosingMode = .open
     var isUploadEnabled: Bool = false
@@ -77,8 +74,6 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var sweetMeals: Bool = false
     var sweetMealFactor: Decimal = 1
     var mealTimeReminderEnabled: Bool = false
-    /// How long after a meal bolus finishes delivering the meal-time reminder goes off.
-    var mealTimeReminderMinutes: Decimal = 15
     var displayPresets: Bool = true
     var confirmBolus: Bool = false
     var enableQuickPickTreatments: Bool = false
@@ -245,11 +240,6 @@ extension TrioSettings: Decodable {
 
         if let mealTimeReminderEnabled = try? container.decode(Bool.self, forKey: .mealTimeReminderEnabled) {
             settings.mealTimeReminderEnabled = mealTimeReminderEnabled
-        }
-
-        if let mealTimeReminderMinutes = try? container.decode(Int.self, forKey: .mealTimeReminderMinutes) {
-            let range = TrioSettings.mealTimeReminderMinutesRange
-            settings.mealTimeReminderMinutes = Decimal(min(max(mealTimeReminderMinutes, range.lowerBound), range.upperBound))
         }
 
         if let overrideFactor = try? container.decode(Decimal.self, forKey: .overrideFactor) {

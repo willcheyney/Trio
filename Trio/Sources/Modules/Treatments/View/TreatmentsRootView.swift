@@ -123,6 +123,52 @@ extension Treatments {
             }
         }
 
+        private var reminderMinutesBinding: Binding<Int> {
+            Binding(
+                get: { Int(truncating: state.mealTimeReminderMinutes as NSNumber) },
+                set: { state.mealTimeReminderMinutes = Decimal($0) }
+            )
+        }
+
+        /// Unchecking the box is the "off" state (minutes = 0), which all the downstream scheduling logic keys off.
+        private var remindMeToEatBinding: Binding<Bool> {
+            Binding(
+                get: { state.mealTimeReminderMinutes > 0 },
+                set: { isOn in
+                    if isOn, state.mealTimeReminderMinutes <= 0 {
+                        state.mealTimeReminderMinutes = StateModel.defaultMealTimeReminderMinutes
+                    } else if !isOn {
+                        state.mealTimeReminderMinutes = 0
+                    }
+                }
+            )
+        }
+
+        /// "Remind Me to Eat" row: a checkbox, checked each time the calculator opens, and a menu of lengths.
+        @ViewBuilder private func mealTimeReminderRow() -> some View {
+            HStack {
+                Text("Remind Me to Eat")
+                Spacer()
+                Toggle("", isOn: remindMeToEatBinding).toggleStyle(CheckboxToggleStyle())
+            }
+            .task(id: state.mealTimeReminderMinutes > 0) {
+                // Ask for the alarm permission only while a reminder is armed.
+                if state.mealTimeReminderMinutes > 0 {
+                    await state.mealTimeReminderService.requestAuthorization()
+                }
+            }
+
+            if state.mealTimeReminderMinutes > 0 {
+                Picker("Reminder Length", selection: reminderMinutesBinding) {
+                    ForEach(StateModel.mealTimeReminderChoices, id: \.self) { minutes in
+                        Text("\(minutes) " + String(localized: "min", comment: "Units for meal-time reminder lead time"))
+                            .tag(minutes)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        }
+
         @ViewBuilder private func carbsTextField() -> some View {
             HStack {
                 Text("Carbs")
@@ -313,6 +359,10 @@ extension Treatments {
                     }
             }
             .id(FocusedField.bolus)
+
+            if state.mealTimeReminderEnabled {
+                mealTimeReminderRow()
+            }
 
             HStack {
                 Text("External Insulin")
@@ -714,7 +764,11 @@ extension Treatments {
             case (false, false, true):
                 return Text("Log FPU")
             default:
-                return Text("Continue Without Treatment")
+                return Text(
+                    state.mealTimeReminderMinutes > 0
+                        ? String(localized: "Start Meal-Time Reminder")
+                        : String(localized: "Continue Without Treatment")
+                )
             }
         }
 

@@ -89,14 +89,17 @@ extension Treatments {
 
         var sweetMeals: Bool = false
         var sweetMealFactor: Decimal = 0
+        var mealTimeReminderEnabled: Bool = false
         var useSuperBolus: Bool = false
         var superBolusInsulin: Decimal = 0
 
-        /// The reminder length from settings; 0 when the meal-time reminder is off.
+        /// 0 when the reminder is off for this treatment.
         var mealTimeReminderMinutes: Decimal = 0
 
-        /// Carbs dated further back than this before the sheet opened were eaten already, so start no reminder.
-        private static let reminderBackdateTolerance: TimeInterval = 5 * 60
+        /// The reminder lengths offered, in minutes.
+        static let mealTimeReminderChoices = Array(stride(from: 5, through: 30, by: 5))
+        /// The reminder is on, at this length, each time the calculator opens.
+        static let defaultMealTimeReminderMinutes: Decimal = 15
 
         var meal: [CarbsEntry]?
         var carbs: Decimal = 0
@@ -249,6 +252,10 @@ extension Treatments {
 
             broadcaster?.unregister(DeterminationObserver.self, observer: self)
             broadcaster?.unregister(BolusFailureObserver.self, observer: self)
+
+            // Leave any scheduled alarm alone: this runs on dismissal, when a just-set
+            // meal-time reminder starts counting down.
+            mealTimeReminderMinutes = 0
         }
 
         private func setupBolusStateConcurrently() {
@@ -361,7 +368,8 @@ extension Treatments {
             fattyMealFactor = settings.settings.fattyMealFactor
             sweetMeals = settings.settings.sweetMeals
             sweetMealFactor = settings.settings.sweetMealFactor
-            mealTimeReminderMinutes = settings.settings.mealTimeReminderEnabled ? settings.settings.mealTimeReminderMinutes : 0
+            mealTimeReminderEnabled = settings.settings.mealTimeReminderEnabled
+            mealTimeReminderMinutes = mealTimeReminderEnabled ? Self.defaultMealTimeReminderMinutes : 0
             displayPresets = settings.settings.displayPresets
             confirmBolus = settings.settings.confirmBolus
             forecastDisplayType = settings.settings.forecastDisplayType
@@ -505,9 +513,7 @@ extension Treatments {
                 let isCarbsPresent = carbs > 0
                 let isFatPresent = fat > 0
                 let isProteinPresent = protein > 0
-                // Only a meal bolus: a pump bolus with carbs in the same entry, the carbs not dated in the past.
-                let reminderArmed = mealTimeReminderMinutes > 0 && isInsulinGiven && isCarbsPresent && !externalInsulin &&
-                    date >= defaultDate.addingTimeInterval(-Self.reminderBackdateTolerance)
+                let reminderArmed = mealTimeReminderMinutes > 0
 
                 let leadTime = TimeInterval(Double(mealTimeReminderMinutes) * 60)
 
@@ -523,12 +529,22 @@ extension Treatments {
                     if delivered, reminderArmed {
                         await mealTimeReminderService.scheduleEatReminder(
                             after: leadTime,
-                            countingFrom: pumpBolusDeliveryEnd(),
+                            countingFrom: externalInsulin ? Date() : pumpBolusDeliveryEnd(),
                             carbs: carbs,
                             bolusAmount: amount
                         )
                     }
                 } else {
+                    // No insulin: with the reminder set this is a standalone timer over the
+                    // entered meal (or no meal at all), so start it right away.
+                    if reminderArmed {
+                        await mealTimeReminderService.scheduleEatReminder(
+                            after: leadTime,
+                            countingFrom: Date(),
+                            carbs: carbs,
+                            bolusAmount: 0
+                        )
+                    }
                     hideModal()
                     return
                 }

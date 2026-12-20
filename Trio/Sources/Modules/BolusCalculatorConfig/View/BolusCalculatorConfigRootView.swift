@@ -17,13 +17,6 @@ extension BolusCalculatorConfig {
         @Environment(\.colorScheme) var colorScheme
         @Environment(AppState.self) var appState
 
-        private var reminderMinutes: Binding<Int> {
-            Binding(
-                get: { Int(truncating: state.mealTimeReminderMinutes as NSNumber) },
-                set: { state.mealTimeReminderMinutes = Decimal($0) }
-            )
-        }
-
         var body: some View {
             List {
                 SettingInputSection(
@@ -183,13 +176,13 @@ extension BolusCalculatorConfig {
                     VStack {
                         HStack {
                             Toggle(isOn: $state.mealTimeReminderEnabled) {
-                                Text("Enable Meal-Time Reminder")
+                                Text("Enable Meal-Time Reminder Option")
                             }
                         }.padding(.top)
 
                         SettingHintRow(
                             miniHint: String(
-                                localized: "An alarm when it is time to eat, a set time after each meal bolus."
+                                localized: "Set a lead time between bolusing and eating, with an alarm when it is time to eat."
                             ),
                             shouldDisplayHint: $shouldDisplayHint,
                             selectedVerboseHint: Binding(
@@ -202,30 +195,19 @@ extension BolusCalculatorConfig {
                             verboseHint: VStack(alignment: .leading, spacing: 10) {
                                 Text("Default: OFF").bold()
                                 Text(
-                                    "When on, every meal bolus starts a reminder: a pump bolus with carbs in the same entry, from the Treatments screen. A bolus without carbs, logged external insulin, or carbs dated more than 5 minutes earlier start none."
+                                    "Enabling this option adds a \"Remind Me to Eat\" row to the bolus calculator, with a menu of 5 to 30 minutes."
                                 )
                                 Text(
-                                    "The countdown starts once the bolus has finished delivering, and an alarm goes off when it is time to eat. Stopping the bolus cancels it."
+                                    "Set how many minutes before eating you want to bolus. The reminder starts on, at 15 minutes, for each meal; untick it to skip. Once the bolus has finished delivering, an alarm counts down until it is time to eat."
                                 )
                             },
-                            label: String(localized: "Enable Meal-Time Reminder")
+                            label: String(localized: "Enable Meal-Time Reminder Option")
                         )
                     }
                 } header: {
                     Text("Meal-Time Reminder")
                 }
-                .settingsSearchTarget(label: String(localized: "Enable Meal-Time Reminder"))
-
-                if state.mealTimeReminderEnabled {
-                    Section {
-                        Picker("Reminder Length", selection: reminderMinutes) {
-                            ForEach(TrioSettings.mealTimeReminderMinutesRange, id: \.self) { minutes in
-                                Text("\(minutes) min").tag(minutes)
-                            }
-                        }
-                    }
-                    .listRowBackground(Color.chart)
-                }
+                .settingsSearchTarget(label: String(localized: "Enable Meal-Time Reminder Option"))
             }
             .listSectionSpacing(sectionSpacing)
             .sheet(isPresented: $shouldDisplayHint) {
