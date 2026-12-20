@@ -132,8 +132,8 @@ extension Treatments {
         }
 
         /// "Remind Me to Eat" menu: Off (0, which all the downstream scheduling logic keys off) or a length,
-        /// set to the default each time the calculator opens. Only an entry with carbs starts a reminder, so it is
-        /// shown once carbs are entered.
+        /// set to the default each time the calculator opens. Only a bolus with carbs starts a reminder, so it is
+        /// shown once both are entered.
         private func mealTimeReminderRow() -> some View {
             Picker("Remind Me to Eat", selection: reminderMinutesBinding) {
                 Text("Off").tag(0)
@@ -446,7 +446,7 @@ extension Treatments {
                                 bolusSection
                             }
                             .listRowBackground(Color.chart)
-                            .onChange(of: state.mealTimeReminderEnabled && state.carbs > 0, initial: true) { _, shows in
+                            .onChange(of: state.mealTimeReminderEnabled && state.carbs > 0 && state.amount > 0, initial: true) { _, shows in
                                 // Set inside an animation so the list animates the row in and out; a plain change
                                 // from the text field does not.
                                 withAnimation(.easeInOut(duration: 0.25)) { showsMealTimeReminder = shows }
