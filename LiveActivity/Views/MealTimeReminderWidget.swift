@@ -97,7 +97,9 @@ import WidgetKit
                 Text(range.upperBound.timeIntervalSince(range.lowerBound) >= 3600 ? "0:00:00" : "00:00")
                     .hidden()
                     .overlay(alignment: .trailing) {
-                        Text(timerInterval: range, countsDown: true)
+                        // A timer interval that starts later is drawn once and stays at its full length, so the
+                        // countdown never started once delivery ended. This format tells the system when to redraw.
+                        Text(.currentDate, format: .timer(countingDownIn: range.lowerBound ..< range.upperBound))
                             .multilineTextAlignment(.trailing)
                     }
             case .paused:
