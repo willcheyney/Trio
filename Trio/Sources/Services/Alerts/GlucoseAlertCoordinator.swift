@@ -42,7 +42,7 @@ final class GlucoseAlertCoordinator: Injectable {
     static let recoveryMarginMgDL: Decimal = 5
 
     /// How often a firing alarm goes off again while it is neither acknowledged nor snoozed.
-    static let repeatInterval: TimeInterval = 10 * 60
+    static let repeatInterval: TimeInterval = 15 * 60
     /// Slack for CGM reading jitter, so a reading that lands a few seconds early still repeats on time
     /// rather than a whole reading later.
     static let repeatTolerance: TimeInterval = 30

@@ -258,12 +258,12 @@ import Testing
         #expect(result.isEmpty)
     }
 
-    @Test("an unanswered alarm repeats ten minutes after it last went off") func repeatDue() {
+    @Test("an unanswered alarm repeats fifteen minutes after it last went off") func repeatDue() {
         let fired = Date(timeIntervalSinceReferenceDate: 0)
         #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: nil, now: fired))
-        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(5 * 60)))
-        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(9 * 60)))
-        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(9 * 60 + 40)))
-        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(10 * 60)))
+        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(10 * 60)))
+        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(14 * 60)))
+        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(14 * 60 + 40)))
+        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(15 * 60)))
     }
 }
