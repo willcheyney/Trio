@@ -340,7 +340,7 @@ extension Treatments {
             }
             .id(FocusedField.bolus)
 
-            if state.mealTimeReminderEnabled, state.isMealBolusEntered {
+            if state.mealTimeReminderEnabled {
                 mealTimeReminderRow()
             }
 
