@@ -18,6 +18,7 @@ extension Treatments {
         let resolver: Resolver
 
         @State var state = StateModel()
+
         @State private var showPresetSheet = false
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
@@ -130,8 +131,7 @@ extension Treatments {
         }
 
         /// "Remind Me to Eat" menu: Off (0, which all the downstream scheduling logic keys off) or a length,
-        /// set to the default each time the calculator opens. Shown only for a meal bolus, the only entry that
-        /// starts a reminder.
+        /// set to the default each time the calculator opens. Only a meal bolus starts the reminder.
         private func mealTimeReminderRow() -> some View {
             Picker("Remind Me to Eat", selection: reminderMinutesBinding) {
                 Text("Off").tag(0)
@@ -442,8 +442,7 @@ extension Treatments {
 
                             Section {
                                 bolusSection
-                            }
-                            .listRowBackground(Color.chart)
+                            }.listRowBackground(Color.chart)
 
                             treatmentButton
                         }
