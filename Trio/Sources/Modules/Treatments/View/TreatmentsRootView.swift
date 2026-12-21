@@ -18,8 +18,6 @@ extension Treatments {
         let resolver: Resolver
 
         @State var state = StateModel()
-        @State private var showsMealTimeReminder = false
-
         @State private var showPresetSheet = false
         @State private var autofocus: Bool = true
         @State private var calculatorDetent = PresentationDetent.large
@@ -342,7 +340,7 @@ extension Treatments {
             }
             .id(FocusedField.bolus)
 
-            if showsMealTimeReminder {
+            if state.mealTimeReminderEnabled, state.isMealBolusEntered {
                 mealTimeReminderRow()
             }
 
@@ -446,11 +444,6 @@ extension Treatments {
                                 bolusSection
                             }
                             .listRowBackground(Color.chart)
-                            .onChange(of: state.mealTimeReminderEnabled && state.isMealBolusEntered, initial: true) { _, shows in
-                                // Set inside an animation so the list animates the row in and out; a plain change
-                                // from the text field does not.
-                                withAnimation(.easeInOut(duration: 0.25)) { showsMealTimeReminder = shows }
-                            }
 
                             treatmentButton
                         }
