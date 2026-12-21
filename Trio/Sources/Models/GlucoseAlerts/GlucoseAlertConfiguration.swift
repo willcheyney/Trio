@@ -5,21 +5,31 @@ struct GlucoseAlertConfiguration: Codable, Equatable {
     var nightStart: TimeOfDay
     /// Force Trio alarms on even when the CGM advertises its own.
     var forceTrioAlertsWhenCGMProvidesOwn: Bool
+    /// How often a firing alarm goes off again while it is neither acknowledged nor snoozed.
+    var repeatMinutes: Int
+
+    /// Choices for `repeatMinutes`. None under 10: `AlertThrottler` drops a repeat within 5 minutes of the last,
+    /// so with a reading every 5 minutes a 5-minute repeat would often come after 10.
+    static let repeatMinuteOptions = Array(stride(from: 10, through: 60, by: 5))
+    static let defaultRepeatMinutes = 15
 
     init(
         dayStart: TimeOfDay = TimeOfDay(hour: 6, minute: 0),
         nightStart: TimeOfDay = TimeOfDay(hour: 22, minute: 0),
-        forceTrioAlertsWhenCGMProvidesOwn: Bool = false
+        forceTrioAlertsWhenCGMProvidesOwn: Bool = false,
+        repeatMinutes: Int = defaultRepeatMinutes
     ) {
         self.dayStart = dayStart
         self.nightStart = nightStart
         self.forceTrioAlertsWhenCGMProvidesOwn = forceTrioAlertsWhenCGMProvidesOwn
+        self.repeatMinutes = repeatMinutes
     }
 
     private enum CodingKeys: String, CodingKey {
         case dayStart
         case nightStart
         case forceTrioAlertsWhenCGMProvidesOwn
+        case repeatMinutes
     }
 
     init(from decoder: Decoder) throws {
@@ -30,6 +40,7 @@ struct GlucoseAlertConfiguration: Codable, Equatable {
             Bool.self,
             forKey: .forceTrioAlertsWhenCGMProvidesOwn
         ) ?? false
+        repeatMinutes = try container.decodeIfPresent(Int.self, forKey: .repeatMinutes) ?? Self.defaultRepeatMinutes
     }
 
     /// Resolve whether `date` falls into the user's "night" window. Mirrors

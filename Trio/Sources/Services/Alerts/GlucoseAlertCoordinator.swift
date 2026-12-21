@@ -21,7 +21,7 @@ import Swinject
 /// Throttling + snooze are inherited from `TrioAlertManager.issueAlert`. The
 /// coordinator additionally tracks per-alarm firing state so it can retract
 /// the alert when the condition recovers (no flap-spam). A firing alarm left
-/// unanswered goes off again every `repeatInterval` while it still breaches.
+/// unanswered goes off again every `repeatMinutes` while it still breaches.
 final class GlucoseAlertCoordinator: Injectable {
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var glucoseStorage: GlucoseStorage!
@@ -41,15 +41,13 @@ final class GlucoseAlertCoordinator: Injectable {
     /// at the threshold boundary.
     static let recoveryMarginMgDL: Decimal = 5
 
-    /// How often a firing alarm goes off again while it is neither acknowledged nor snoozed.
-    static let repeatInterval: TimeInterval = 15 * 60
     /// Slack for CGM reading jitter, so a reading that lands a few seconds early still repeats on time
     /// rather than a whole reading later.
     static let repeatTolerance: TimeInterval = 30
 
-    static func isRepeatDue(lastIssuedAt: Date?, now: Date) -> Bool {
+    static func isRepeatDue(lastIssuedAt: Date?, now: Date, repeatMinutes: Int) -> Bool {
         guard let lastIssuedAt else { return false }
-        return now.timeIntervalSince(lastIssuedAt) >= repeatInterval - repeatTolerance
+        return now.timeIntervalSince(lastIssuedAt) >= TimeInterval(repeatMinutes * 60) - repeatTolerance
     }
 
     /// Pure breach predicate. Low family (low/urgentLow/forecastedLow) breaches
@@ -427,7 +425,8 @@ final class GlucoseAlertCoordinator: Injectable {
         let now = Date()
         if firingAlertIDs.contains(alarm.id) {
             // Acknowledging the alert ends the repeats; snoozing clears its firing state, so it starts afresh.
-            guard Self.isRepeatDue(lastIssuedAt: lastIssuedAt[alarm.id], now: now),
+            let repeatMinutes = configurationSnapshot.repeatMinutes
+            guard Self.isRepeatDue(lastIssuedAt: lastIssuedAt[alarm.id], now: now, repeatMinutes: repeatMinutes),
                   trioAlertManager.isAlertActive(identifier: alertID(for: alarm))
             else { return }
             debug(.alerts, "GlucoseAlertCoordinator: \(alarm.type.rawValue) unanswered, repeating")

@@ -258,12 +258,27 @@ import Testing
         #expect(result.isEmpty)
     }
 
-    @Test("an unanswered alarm repeats fifteen minutes after it last went off") func repeatDue() {
+    @Test("an unanswered alarm repeats the chosen number of minutes after it last went off") func repeatDue() {
         let fired = Date(timeIntervalSinceReferenceDate: 0)
-        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: nil, now: fired))
-        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(10 * 60)))
-        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(14 * 60)))
-        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(14 * 60 + 40)))
-        #expect(GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: fired, now: fired.addingTimeInterval(15 * 60)))
+        func isDue(after minutes: Double, every repeatMinutes: Int = 15) -> Bool {
+            GlucoseAlertCoordinator.isRepeatDue(
+                lastIssuedAt: fired,
+                now: fired.addingTimeInterval(minutes * 60),
+                repeatMinutes: repeatMinutes
+            )
+        }
+        #expect(!GlucoseAlertCoordinator.isRepeatDue(lastIssuedAt: nil, now: fired, repeatMinutes: 15))
+        #expect(!isDue(after: 10))
+        #expect(!isDue(after: 14))
+        #expect(isDue(after: 14 + 40.0 / 60))
+        #expect(isDue(after: 15))
+        #expect(!isDue(after: 29, every: 30))
+        #expect(isDue(after: 30, every: 30))
+    }
+
+    @Test("a configuration saved before the repeat setting existed repeats every 15 minutes") func repeatDefault() throws {
+        let saved = #"{"dayStart":{"hour":6,"minute":0},"nightStart":{"hour":22,"minute":0}}"#
+        let configuration = try JSONDecoder().decode(GlucoseAlertConfiguration.self, from: Data(saved.utf8))
+        #expect(configuration.repeatMinutes == 15)
     }
 }

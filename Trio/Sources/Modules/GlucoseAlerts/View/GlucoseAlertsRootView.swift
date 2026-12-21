@@ -68,6 +68,16 @@ extension GlucoseAlerts {
                         .navigationLink(to: .alarmWindows, from: self)
                 }.listRowBackground(Color.chart)
 
+                Section(
+                    footer: Text("An alarm you don't respond to goes off again after this long while glucose stays out of range.")
+                ) {
+                    Picker("Repeat Unanswered Alarms", selection: $store.configuration.repeatMinutes) {
+                        ForEach(GlucoseAlertConfiguration.repeatMinuteOptions, id: \.self) { minutes in
+                            Text("Every \(minutes) min").tag(minutes)
+                        }
+                    }
+                }.listRowBackground(Color.chart)
+
                 Section(footer: Text(useCGMAlertsFooter)) {
                     Toggle(isOn: Binding(
                         // When the active CGM has no companion app to defer
