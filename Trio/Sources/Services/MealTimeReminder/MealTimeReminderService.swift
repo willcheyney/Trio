@@ -210,8 +210,9 @@ protocol MealTimeReminderService: AnyObject {
 
     #if canImport(AlarmKit)
         /// An alarm at `fireDate`, set now so it goes off with Trio suspended. With the reminder's Live Activity on
-        /// it is a timer, whose countdown the widget holds until `countdownStart`; otherwise a plain alarm, which
-        /// shows nothing until it goes off.
+        /// it counts down from `countdownStart`, and the system brings up the Live Activity only then, already
+        /// counting: a widget can't be relied on to redraw a held countdown when the hold ends. Otherwise it shows
+        /// nothing until it goes off.
         @available(iOS 26.0, *) private func scheduleAlarm(
             fireDate: Date,
             countdownStart: Date,
@@ -239,23 +240,29 @@ protocol MealTimeReminderService: AnyObject {
                 presentation: presentation,
                 metadata: MealTimeReminderMetadata(
                     carbs: NSDecimalNumber(decimal: carbs).doubleValue,
-                    bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue,
-                    countdownStart: countdownStart
+                    bolusAmount: NSDecimalNumber(decimal: bolusAmount).doubleValue
                 ),
                 tintColor: MealTimeReminderStyle.tint
             )
 
-            let configuration = showsCountdown
-                ? AlarmManager.AlarmConfiguration.timer(
-                    duration: max(fireDate.timeIntervalSinceNow, 1),
+            let configuration: AlarmManager.AlarmConfiguration<MealTimeReminderMetadata>
+            if !showsCountdown {
+                configuration = .alarm(schedule: .fixed(fireDate), attributes: attributes, sound: .default)
+            } else if countdownStart.timeIntervalSinceNow < 1 {
+                configuration = .timer(duration: max(fireDate.timeIntervalSinceNow, 1), attributes: attributes, sound: .default)
+            } else {
+                // The scheduled date is when the countdown starts (seen on the simulator: the alarm stays scheduled
+                // until then, counts down for the pre-alert duration, then goes off).
+                configuration = AlarmManager.AlarmConfiguration(
+                    countdownDuration: Alarm.CountdownDuration(
+                        preAlert: fireDate.timeIntervalSince(countdownStart),
+                        postAlert: nil
+                    ),
+                    schedule: .fixed(countdownStart),
                     attributes: attributes,
                     sound: .default
                 )
-                : AlarmManager.AlarmConfiguration.alarm(
-                    schedule: .fixed(fireDate),
-                    attributes: attributes,
-                    sound: .default
-                )
+            }
 
             do {
                 let alarmID = UUID()

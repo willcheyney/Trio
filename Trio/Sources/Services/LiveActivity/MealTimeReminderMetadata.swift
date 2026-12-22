@@ -29,8 +29,8 @@ enum MealTimeReminderCountdown {
         let end = max(now, fireDate)
         let start = min(max(now, start ?? now), end)
         guard start > now else { return start ... end }
-        // AlarmKit sets the fire date a moment after the reminder was worked out, and the text rounds that
-        // fraction of a second up, which showed a 15-minute reminder as 15:01 while it held.
+        // The text rounds a fraction of a second past the whole length up, which would show a 15-minute
+        // reminder as 15:01 while it holds.
         return end.addingTimeInterval(-end.timeIntervalSince(start).rounded()) ... end
     }
 }
@@ -43,9 +43,6 @@ enum MealTimeReminderCountdown {
         let carbs: Double
 
         let bolusAmount: Double
-
-        /// When the countdown starts: once the bolus has finished delivering.
-        let countdownStart: Date?
     }
 
     @available(iOS 26.0, *) enum MealTimeReminderStyle {
