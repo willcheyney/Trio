@@ -46,7 +46,7 @@ final class GlucoseAlertCoordinator: Injectable {
     static let repeatTolerance: TimeInterval = 30
 
     /// Longest a glucose alarm's sound plays when it breaks through silent mode, rather than repeating.
-    static let maxSoundDuration: TimeInterval = 2
+    static let maxSoundDuration: TimeInterval = 3
 
     private static let alertIdentifierPrefix = "glucose."
 
