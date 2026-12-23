@@ -203,22 +203,31 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         // Honor `playsSound: false` (alert was issued with sound: nil) —
         // user explicitly opted out of audio on this alarm.
         guard let soundName = alert.sound?.filename else { return }
+        let maxDuration = GlucoseAlertCoordinator.isGlucoseAlert(alert.identifier)
+            ? GlucoseAlertCoordinator.maxSoundDuration
+            : nil
         Task { @MainActor in
             // AlarmKit pierces silent/Focus and survives app suspension.
             if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            let scheduled = alarmScheduler?.scheduleAlarm(for: alert) { [weak self] in
-                Task { @MainActor in self?.playAudioFallback(soundNamed: soundName, for: alert.identifier) }
+            let scheduled = alarmScheduler?.scheduleAlarm(for: alert, maxDuration: maxDuration) { [weak self] in
+                Task { @MainActor in
+                    self?.playAudioFallback(soundNamed: soundName, maxDuration: maxDuration, for: alert.identifier)
+                }
             } ?? false
             guard !scheduled else { return }
             // Fallback: in-process audio. Only sounds while Trio is running.
-            playAudioFallback(soundNamed: soundName, for: alert.identifier)
+            playAudioFallback(soundNamed: soundName, maxDuration: maxDuration, for: alert.identifier)
         }
     }
 
-    @MainActor private func playAudioFallback(soundNamed soundName: String, for identifier: Alert.Identifier) {
+    @MainActor private func playAudioFallback(
+        soundNamed soundName: String,
+        maxDuration: TimeInterval?,
+        for identifier: Alert.Identifier
+    ) {
         if criticalAudioPlayer == nil { criticalAudioPlayer = CriticalAlertAudioPlayer() }
         criticalAudioOwner = identifier
-        criticalAudioPlayer?.play(soundNamed: soundName)
+        criticalAudioPlayer?.play(soundNamed: soundName, maxDuration: maxDuration)
     }
 
     @MainActor private func stopCriticalAudio(for identifier: Alert.Identifier) {

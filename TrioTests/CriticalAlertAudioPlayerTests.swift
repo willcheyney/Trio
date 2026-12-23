@@ -162,6 +162,26 @@ import Testing
         #expect(!engine.anyCallOnMainThread)
     }
 
+    @Test("A length limit plays one pass of the sound, cut off at the limit") func limitedBurst() {
+        #expect(CriticalAlertAudioPlayer.burstDuration(forSoundOfDuration: 2.4, maxDuration: 2) == 2)
+        #expect(CriticalAlertAudioPlayer.burstDuration(forSoundOfDuration: 1.6, maxDuration: 2) == 1.6)
+        #expect(CriticalAlertAudioPlayer.burstDuration(forSoundOfDuration: 1.5, maxDuration: nil) == 6)
+    }
+
+    @Test("A length-limited alarm stops itself at the limit") func limitedPlaybackStops() async {
+        let engine = RecordingAudioEngine()
+        let player = CriticalAlertAudioPlayer(engine: engine)
+
+        // The engine's sound is 1 s; without the limit it would ring for 6 s.
+        player.play(soundNamed: "critical.caf", maxDuration: 0.3)
+        let started = await waitUntil { player.isPlaying }
+        #expect(started)
+
+        let stopped = await waitUntil(timeout: 1) { engine.calls.contains(.deactivateSession) }
+        #expect(stopped)
+        #expect(!player.isPlaying)
+    }
+
     @Test("A failed session activation never plays and ends on the fallback timer") func activationFailure() async {
         let engine = RecordingAudioEngine(activationError: ActivationFailed())
         let player = CriticalAlertAudioPlayer(engine: engine, fallbackStopInterval: 0.5)

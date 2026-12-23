@@ -1,4 +1,5 @@
 import Foundation
+import LoopKit
 import Testing
 
 @testable import Trio
@@ -206,6 +207,13 @@ import Testing
             #expect(!GlucoseAlertCoordinator.breached(type: type, latestMgDL: 400, thresholdMgDL: 3))
             #expect(!GlucoseAlertCoordinator.shouldRetract(type: type, latestMgDL: 400, thresholdMgDL: 3))
         }
+    }
+
+    @Test("Only Trio's own glucose alarms count as glucose alerts") func glucoseAlertIdentity() {
+        let trio = BaseTrioAlertManager.managerIdentifier
+        #expect(GlucoseAlertCoordinator.isGlucoseAlert(.init(managerIdentifier: trio, alertIdentifier: "glucose.low.A")))
+        #expect(!GlucoseAlertCoordinator.isGlucoseAlert(.init(managerIdentifier: trio, alertIdentifier: "notLooping")))
+        #expect(!GlucoseAlertCoordinator.isGlucoseAlert(.init(managerIdentifier: "Omnipod", alertIdentifier: "glucose.low.A")))
     }
 }
 

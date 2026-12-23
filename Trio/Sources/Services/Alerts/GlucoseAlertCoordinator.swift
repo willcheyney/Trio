@@ -45,6 +45,16 @@ final class GlucoseAlertCoordinator: Injectable {
     /// rather than a whole reading later.
     static let repeatTolerance: TimeInterval = 30
 
+    /// Longest a glucose alarm's sound plays when it breaks through silent mode, rather than repeating.
+    static let maxSoundDuration: TimeInterval = 2
+
+    private static let alertIdentifierPrefix = "glucose."
+
+    static func isGlucoseAlert(_ identifier: Alert.Identifier) -> Bool {
+        identifier.managerIdentifier == BaseTrioAlertManager.managerIdentifier
+            && identifier.alertIdentifier.hasPrefix(alertIdentifierPrefix)
+    }
+
     static func isRepeatDue(lastIssuedAt: Date?, now: Date, repeatMinutes: Int) -> Bool {
         guard let lastIssuedAt else { return false }
         return now.timeIntervalSince(lastIssuedAt) >= TimeInterval(repeatMinutes * 60) - repeatTolerance
@@ -496,7 +506,7 @@ final class GlucoseAlertCoordinator: Injectable {
         }
         return Alert.Identifier(
             managerIdentifier: BaseTrioAlertManager.managerIdentifier,
-            alertIdentifier: "glucose.\(typeSlug).\(alarm.id.uuidString)"
+            alertIdentifier: "\(Self.alertIdentifierPrefix)\(typeSlug).\(alarm.id.uuidString)"
         )
     }
 

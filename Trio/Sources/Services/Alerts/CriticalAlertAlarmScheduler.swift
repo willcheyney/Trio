@@ -63,11 +63,17 @@ final class CriticalAlertAlarmScheduler {
     /// date schedules silently and never fires, so nudge it a couple seconds ahead.
     private static let immediateFireDelay: TimeInterval = 2
 
-    /// Schedule an (effectively immediate) AlarmKit alarm for the alert.
-    /// Returns true if AlarmKit will handle it, so the caller skips the audio
-    /// fallback. `onScheduleFailure` runs if the async schedule throws, so the
-    /// caller can still play the fallback rather than leaving the alert silent.
-    @discardableResult func scheduleAlarm(for alert: Alert, onScheduleFailure: @escaping () -> Void) -> Bool {
+    /// Schedule an (effectively immediate) AlarmKit alarm for the alert,
+    /// ringing for at most `maxDuration` if given (see
+    /// `CriticalAlertAudioPlayer.burstDuration`). Returns true if AlarmKit
+    /// will handle it, so the caller skips the audio fallback.
+    /// `onScheduleFailure` runs if the async schedule throws, so the caller
+    /// can still play the fallback rather than leaving the alert silent.
+    @discardableResult func scheduleAlarm(
+        for alert: Alert,
+        maxDuration: TimeInterval? = nil,
+        onScheduleFailure: @escaping () -> Void
+    ) -> Bool {
         guard #available(iOS 26, *), isAuthorizedAndAvailable else { return false }
         #if canImport(AlarmKit)
             cancelAlarm(for: alert.identifier)
@@ -101,15 +107,18 @@ final class CriticalAlertAlarmScheduler {
             let id = Self.alarmID(for: alert.identifier)
             let identifier = alert.identifier
             // AlarmKit rings until stopped, so end it after the same burst the
-            // in-app player would play. Best-effort: if iOS suspends Trio, it
-            // stops on Trio's next wake (the next CGM reading at the latest).
+            // in-app player would play, timed from when it starts ringing.
+            // Best-effort: if iOS suspends Trio, it stops on Trio's next wake
+            // (the next CGM reading at the latest).
             let burst = alert.sound?.filename
-                .map(CriticalAlertAudioPlayer.burstDuration(forSoundNamed:)) ?? CriticalAlertAudioPlayer.minBurstDuration
+                .map { CriticalAlertAudioPlayer.burstDuration(forSoundNamed: $0, maxDuration: maxDuration) }
+                ?? maxDuration ?? CriticalAlertAudioPlayer.minBurstDuration
             Task {
                 do {
                     _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
                     info(.alerts, "AlarmKit alarm scheduled for \(identifier.value)")
-                    try? await Task.sleep(for: .seconds(Self.immediateFireDelay + burst))
+                    await waitUntilAlerting(id: id)
+                    try? await Task.sleep(for: .seconds(burst))
                     stopIfAlerting(id: id, identifier: identifier)
                 } catch let scheduleError {
                     warning(
@@ -125,6 +134,22 @@ final class CriticalAlertAlarmScheduler {
             return false
         #endif
     }
+
+    /// Returns once the alarm rings, or once it is gone or late, so the burst
+    /// runs from when the sound starts rather than from when it was scheduled.
+    @available(iOS 26, *) private func waitUntilAlerting(id: UUID) async {
+        #if canImport(AlarmKit)
+            let deadline = Date().addingTimeInterval(Self.immediateFireDelay + Self.alertingWaitSlack)
+            while Date() < deadline {
+                guard let alarm = try? AlarmManager.shared.alarms.first(where: { $0.id == id }) else { return }
+                if alarm.state == .alerting { return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        #endif
+    }
+
+    /// How long past its fire date an alarm may take to start ringing before the burst is timed anyway.
+    private static let alertingWaitSlack: TimeInterval = 5
 
     @available(iOS 26, *) private func stopIfAlerting(id: UUID, identifier: Alert.Identifier) {
         #if canImport(AlarmKit)

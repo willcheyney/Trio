@@ -68,6 +68,7 @@ final class CriticalAlertAudioPlayer {
     private var audioRequested = false
     private var audioStartPending = false
     private var audioStarted = false
+    private var maxDuration: TimeInterval?
 
     private let vibrationInterval: TimeInterval = 2.0
     /// System volume floor for critical alarms. The alarm has to be audible
@@ -104,12 +105,21 @@ final class CriticalAlertAudioPlayer {
         return min(maxBurstDuration, duration * Double(passes))
     }
 
-    /// Burst length for a bundled sound, or the floor if it can't be read.
-    nonisolated static func burstDuration(forSoundNamed soundName: String) -> TimeInterval {
+    /// The burst, or with `maxDuration` a single pass of the sound cut off at that length.
+    nonisolated static func burstDuration(
+        forSoundOfDuration duration: TimeInterval,
+        maxDuration: TimeInterval?
+    ) -> TimeInterval {
+        guard let maxDuration else { return burstDuration(forSoundOfDuration: duration) }
+        return duration > 0 ? min(duration, maxDuration) : maxDuration
+    }
+
+    /// Burst length for a bundled sound. If it can't be read: `maxDuration`, or the floor.
+    nonisolated static func burstDuration(forSoundNamed soundName: String, maxDuration: TimeInterval?) -> TimeInterval {
         guard let url = soundURL(named: soundName), let p = try? AVAudioPlayer(contentsOf: url) else {
-            return minBurstDuration
+            return maxDuration ?? minBurstDuration
         }
-        return burstDuration(forSoundOfDuration: p.duration)
+        return burstDuration(forSoundOfDuration: p.duration, maxDuration: maxDuration)
     }
 
     nonisolated private static func soundURL(named soundName: String) -> URL? {
@@ -120,19 +130,20 @@ final class CriticalAlertAudioPlayer {
     }
 
     /// Play one burst of a bundled critical alert sound (see
-    /// `burstDuration`), then stop on its own. `retractAlert` /
+    /// `burstDuration`; `maxDuration` limits it), then stop on its own. `retractAlert` /
     /// `handleAcknowledgement` in `BaseTrioAlertManager` can end it sooner.
     /// `.playback` audio session gives the app a privileged background state
     /// so the alarm plays even if the user has the screen locked.
-    func play(soundNamed soundName: String = "critical.caf") {
+    func play(soundNamed soundName: String = "critical.caf", maxDuration: TimeInterval? = nil) {
         stop()
         generation &+= 1
         let playGeneration = generation
+        self.maxDuration = maxDuration
 
         startVibration()
         // Bounds vibration if the audio setup below fails; re-armed to the
         // sound's burst length once it is known.
-        scheduleStop(after: fallbackStopInterval)
+        scheduleStop(after: min(fallbackStopInterval, maxDuration ?? fallbackStopInterval))
 
         guard let url = Self.soundURL(named: soundName) else {
             error(.alerts, "Critical alert sound \(soundName) and fallback sound missing, audio fallback unavailable")
@@ -181,7 +192,7 @@ final class CriticalAlertAudioPlayer {
             return
         }
         audioStarted = true
-        let burst = Self.burstDuration(forSoundOfDuration: soundDuration)
+        let burst = Self.burstDuration(forSoundOfDuration: soundDuration, maxDuration: maxDuration)
         scheduleStop(after: burst)
         info(
             .alerts,
