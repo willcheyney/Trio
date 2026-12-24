@@ -93,13 +93,26 @@ extension Treatments {
         var useSuperBolus: Bool = false
         var superBolusInsulin: Decimal = 0
 
-        /// 0 when the reminder is off for this treatment.
-        var mealTimeReminderMinutes: Decimal = 0
+        /// The length picked for this treatment, 0 for Off. A wait worked out from glucose replaces any other length.
+        var mealTimeReminderChoice: Int = 0
+        private var mealTimeReminderTiming: MealTimeReminderTiming = .fixed
+        /// Nil with fixed times, or without a recent reading.
+        private(set) var glucoseMealTimeWait: GlucoseMealTimeWait?
+
+        /// 0 when no reminder is due for this treatment.
+        var mealTimeReminderMinutes: Int {
+            guard mealTimeReminderChoice > 0 else { return 0 }
+            switch glucoseMealTimeWait {
+            case let .minutes(minutes): return minutes
+            case .eatNow: return 0
+            case nil: return mealTimeReminderChoice
+            }
+        }
 
         /// The reminder lengths offered, in minutes.
         static let mealTimeReminderChoices = Array(stride(from: 5, through: 30, by: 5))
         /// The reminder is on, at this length, each time the calculator opens.
-        static let defaultMealTimeReminderMinutes: Decimal = 15
+        static let defaultMealTimeReminderMinutes = 15
         /// Carbs dated further back than this before the sheet opened were eaten already.
         private static let reminderBackdateTolerance: TimeInterval = 5 * 60
 
@@ -265,7 +278,7 @@ extension Treatments {
 
             // Leave any scheduled alarm alone: this runs on dismissal, when a just-set
             // meal-time reminder starts counting down.
-            mealTimeReminderMinutes = 0
+            mealTimeReminderChoice = 0
         }
 
         private func setupBolusStateConcurrently() {
@@ -379,7 +392,8 @@ extension Treatments {
             sweetMeals = settings.settings.sweetMeals
             sweetMealFactor = settings.settings.sweetMealFactor
             mealTimeReminderEnabled = settings.settings.mealTimeReminderEnabled
-            mealTimeReminderMinutes = mealTimeReminderEnabled ? Self.defaultMealTimeReminderMinutes : 0
+            mealTimeReminderTiming = settings.settings.mealTimeReminderTiming
+            mealTimeReminderChoice = mealTimeReminderEnabled ? Self.defaultMealTimeReminderMinutes : 0
             displayPresets = settings.settings.displayPresets
             confirmBolus = settings.settings.confirmBolus
             forecastDisplayType = settings.settings.forecastDisplayType
@@ -523,12 +537,11 @@ extension Treatments {
                 let isCarbsPresent = carbs > 0
                 let isFatPresent = fat > 0
                 let isProteinPresent = protein > 0
-                let reminderArmed = mealTimeReminderMinutes > 0 && isMealBolusEntered
-
-                let leadTime = TimeInterval(Double(mealTimeReminderMinutes) * 60)
+                // Read once: a new reading while the bolus is confirmed mustn't change the wait.
+                let reminderMinutes = isMealBolusEntered ? mealTimeReminderMinutes : 0
 
                 if isCarbsPresent || isFatPresent || isProteinPresent {
-                    await saveMeal(reminderArmed: reminderArmed)
+                    await saveMeal(reminderMinutes: reminderMinutes)
                 }
 
                 if isInsulinGiven {
@@ -536,9 +549,9 @@ extension Treatments {
 
                     // Only once the bolus command was accepted does anything get scheduled: an
                     // alarm after a failed bolus would tell the user to eat uncovered carbs.
-                    if delivered, reminderArmed {
+                    if delivered, reminderMinutes > 0 {
                         await mealTimeReminderService.scheduleEatReminder(
-                            after: leadTime,
+                            after: TimeInterval(reminderMinutes * 60),
                             countingFrom: pumpBolusDeliveryEnd(),
                             carbs: carbs,
                             bolusAmount: amount
@@ -753,17 +766,17 @@ extension Treatments {
         /// The meal note with the meal-time reminder lead time prefixed onto it.
         ///
         /// The alarm is local and leaves no trace, so the note is what makes the timing visible
-        /// later in the history and in Nightscout. `reminderArmed` reflects the entered lead time
+        /// later in the history and in Nightscout. `reminderMinutes` is the entered lead time
         /// (the meal is saved before the bolus outcome is known), not whether the alarm actually
         /// ended up scheduled — a failed bolus still leaves this prefix on the note even though no
         /// alarm fires for it.
-        func noteWithMealTimeReminder(reminderArmed: Bool) -> String {
-            guard reminderArmed, mealTimeReminderMinutes > 0 else { return note }
-            let prefix = String(localized: "Meal-time reminder: \(Int(mealTimeReminderMinutes)) min")
+        func noteWithMealTimeReminder(reminderMinutes: Int) -> String {
+            guard reminderMinutes > 0 else { return note }
+            let prefix = String(localized: "Meal-time reminder: \(reminderMinutes) min")
             return note.isEmpty ? prefix : "\(prefix). \(note)"
         }
 
-        func saveMeal(reminderArmed: Bool) async {
+        func saveMeal(reminderMinutes: Int) async {
             do {
                 guard carbs > 0 || fat > 0 || protein > 0 else { return }
 
@@ -781,7 +794,7 @@ extension Treatments {
                     carbs: carbs,
                     fat: fat,
                     protein: protein,
-                    note: noteWithMealTimeReminder(reminderArmed: reminderArmed),
+                    note: noteWithMealTimeReminder(reminderMinutes: reminderMinutes),
                     enteredBy: CarbsEntry.local,
                     isFPU: false,
                     fpuID: fat > 0 || protein > 0 ? UUID().uuidString : nil
@@ -916,6 +929,19 @@ extension Treatments.StateModel {
 
         currentBG = Decimal(lastGlucose)
         deltaBG = delta
+        updateGlucoseMealTimeWait()
+    }
+
+    @MainActor func updateGlucoseMealTimeWait() {
+        guard mealTimeReminderEnabled, mealTimeReminderTiming == .glucose else { return }
+        let now = Date()
+        let readings = glucoseFromPersistence.prefix { ($0.date ?? .distantPast) > now.addingTimeInterval(-20 * 60) }
+            .compactMap { reading in
+                reading.date.map {
+                    GlucoseMealTimeWait.Reading(date: $0, mgdL: Decimal(reading.glucose), isManual: reading.isManual)
+                }
+            }
+        glucoseMealTimeWait = GlucoseMealTimeWait(readings: readings, now: now)
     }
 
     // MARK: - Determination Controller
