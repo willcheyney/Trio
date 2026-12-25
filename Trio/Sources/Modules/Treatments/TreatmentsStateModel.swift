@@ -93,25 +93,35 @@ extension Treatments {
         var useSuperBolus: Bool = false
         var superBolusInsulin: Decimal = 0
 
-        /// The length picked for this treatment, 0 for Off. A wait worked out from glucose replaces any other length.
-        var mealTimeReminderChoice: Int = 0
+        enum MealTimeReminderChoice: Hashable {
+            case off
+            case fixed(Int)
+            /// Follows `glucoseMealTimeWait`; the default fixed length without a recent reading.
+            case glucose
+        }
+
+        var mealTimeReminderChoice: MealTimeReminderChoice = .off
         private var mealTimeReminderTiming: MealTimeReminderTiming = .fixed
         /// Nil with fixed times, or without a recent reading.
         private(set) var glucoseMealTimeWait: GlucoseMealTimeWait?
 
         /// 0 when no reminder is due for this treatment.
         var mealTimeReminderMinutes: Int {
-            guard mealTimeReminderChoice > 0 else { return 0 }
-            switch glucoseMealTimeWait {
-            case let .minutes(minutes): return minutes
-            case .eatNow: return 0
-            case nil: return mealTimeReminderChoice
+            switch mealTimeReminderChoice {
+            case .off: return 0
+            case let .fixed(minutes): return minutes
+            case .glucose:
+                switch glucoseMealTimeWait {
+                case let .minutes(minutes): return minutes
+                case .eatNow: return 0
+                case nil: return Self.defaultMealTimeReminderMinutes
+                }
             }
         }
 
         /// The reminder lengths offered, in minutes.
         static let mealTimeReminderChoices = Array(stride(from: 5, through: 30, by: 5))
-        /// The reminder is on, at this length, each time the calculator opens.
+        /// With fixed times, the reminder is on at this length each time the calculator opens.
         static let defaultMealTimeReminderMinutes = 15
         /// Carbs dated further back than this before the sheet opened were eaten already.
         private static let reminderBackdateTolerance: TimeInterval = 5 * 60
@@ -278,7 +288,7 @@ extension Treatments {
 
             // Leave any scheduled alarm alone: this runs on dismissal, when a just-set
             // meal-time reminder starts counting down.
-            mealTimeReminderChoice = 0
+            mealTimeReminderChoice = .off
         }
 
         private func setupBolusStateConcurrently() {
@@ -393,7 +403,11 @@ extension Treatments {
             sweetMealFactor = settings.settings.sweetMealFactor
             mealTimeReminderEnabled = settings.settings.mealTimeReminderEnabled
             mealTimeReminderTiming = settings.settings.mealTimeReminderTiming
-            mealTimeReminderChoice = mealTimeReminderEnabled ? Self.defaultMealTimeReminderMinutes : 0
+            if mealTimeReminderEnabled {
+                mealTimeReminderChoice = mealTimeReminderTiming == .glucose
+                    ? .glucose
+                    : .fixed(Self.defaultMealTimeReminderMinutes)
+            }
             displayPresets = settings.settings.displayPresets
             confirmBolus = settings.settings.confirmBolus
             forecastDisplayType = settings.settings.forecastDisplayType

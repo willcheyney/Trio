@@ -123,36 +123,36 @@ extension Treatments {
             }
         }
 
-        private var isReminderOnBinding: Binding<Bool> {
+        /// Shows the default fixed length while there is no recent reading to work a wait out from.
+        private var reminderChoiceBinding: Binding<StateModel.MealTimeReminderChoice> {
             Binding(
-                get: { state.mealTimeReminderChoice > 0 },
-                set: { state.mealTimeReminderChoice = $0 ? StateModel.defaultMealTimeReminderMinutes : 0 }
+                get: {
+                    state.mealTimeReminderChoice == .glucose && state.glucoseMealTimeWait == nil
+                        ? .fixed(StateModel.defaultMealTimeReminderMinutes)
+                        : state.mealTimeReminderChoice
+                },
+                set: { state.mealTimeReminderChoice = $0 }
             )
         }
 
-        private func reminderLengthText(_ minutes: Int) -> Text {
-            Text("\(minutes) " + String(localized: "min", comment: "Units for meal-time reminder lead time"))
-        }
-
-        /// "Remind Me to Eat" menu: Off or a length, set to the default each time the calculator opens. With a wait
-        /// worked out from glucose, that is the only length offered. Only a meal bolus starts the reminder.
+        /// "Remind Me to Eat" menu: Off or a length, set to the default each time the calculator opens. The wait
+        /// worked out from glucose, when there is one, leads the menu and is the default. Only a meal bolus starts
+        /// the reminder.
         private func mealTimeReminderRow() -> some View {
-            Group {
+            Picker("Remind Me to Eat", selection: reminderChoiceBinding) {
                 switch state.glucoseMealTimeWait {
-                case .eatNow:
-                    LabeledContent("Remind Me to Eat") { Text("Eat now") }
                 case let .minutes(minutes):
-                    Picker("Remind Me to Eat", selection: isReminderOnBinding) {
-                        Text("Off").tag(false)
-                        reminderLengthText(minutes).tag(true)
-                    }
+                    Text("\(minutes) min (auto)", comment: "Meal-time reminder length worked out from glucose")
+                        .tag(StateModel.MealTimeReminderChoice.glucose)
+                case .eatNow:
+                    Text("Eat now").tag(StateModel.MealTimeReminderChoice.glucose)
                 case nil:
-                    Picker("Remind Me to Eat", selection: $state.mealTimeReminderChoice) {
-                        Text("Off").tag(0)
-                        ForEach(StateModel.mealTimeReminderChoices, id: \.self) { minutes in
-                            reminderLengthText(minutes).tag(minutes)
-                        }
-                    }
+                    EmptyView()
+                }
+                Text("Off").tag(StateModel.MealTimeReminderChoice.off)
+                ForEach(StateModel.mealTimeReminderChoices, id: \.self) { minutes in
+                    Text("\(minutes) " + String(localized: "min", comment: "Units for meal-time reminder lead time"))
+                        .tag(StateModel.MealTimeReminderChoice.fixed(minutes))
                 }
             }
             .pickerStyle(.menu)
