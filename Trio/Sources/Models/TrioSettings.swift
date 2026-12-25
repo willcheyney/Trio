@@ -74,7 +74,7 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var sweetMeals: Bool = false
     var sweetMealFactor: Decimal = 1
     var mealTimeReminderEnabled: Bool = false
-    var mealTimeReminderTiming: MealTimeReminderTiming = .fixed
+    var mealTimeReminderFromGlucose: Bool = false
     var displayPresets: Bool = true
     var confirmBolus: Bool = false
     var enableQuickPickTreatments: Bool = false
@@ -243,8 +243,8 @@ extension TrioSettings: Decodable {
             settings.mealTimeReminderEnabled = mealTimeReminderEnabled
         }
 
-        if let mealTimeReminderTiming = try? container.decode(MealTimeReminderTiming.self, forKey: .mealTimeReminderTiming) {
-            settings.mealTimeReminderTiming = mealTimeReminderTiming
+        if let mealTimeReminderFromGlucose = try? container.decode(Bool.self, forKey: .mealTimeReminderFromGlucose) {
+            settings.mealTimeReminderFromGlucose = mealTimeReminderFromGlucose
         }
 
         if let overrideFactor = try? container.decode(Decimal.self, forKey: .overrideFactor) {

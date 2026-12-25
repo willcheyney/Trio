@@ -747,8 +747,8 @@ extension SettingsExport {
                 addSetting(
                     category: featuresCategory,
                     subcategory: treatmentsSubcategory,
-                    name: String(localized: "Reminder Timing"),
-                    value: trioSettings.mealTimeReminderTiming.displayName
+                    name: String(localized: "Auto Time Based on Glucose"),
+                    value: trioSettings.mealTimeReminderFromGlucose ? String(localized: "Enabled") : String(localized: "Disabled")
                 )
                 addSetting(
                     category: featuresCategory,

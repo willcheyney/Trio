@@ -198,10 +198,10 @@ extension BolusCalculatorConfig {
                                     "Enabling this option adds a \"Remind Me to Eat\" row to the bolus calculator, to set how long to wait between bolusing and eating."
                                 )
                                 Text(
-                                    "With Reminder Timing set to Fixed Times, you choose 5 to 30 minutes, starting at 15 for each meal."
+                                    "You choose 5 to 30 minutes, starting at 15 for each meal."
                                 )
                                 Text(
-                                    "With Based on Glucose, the menu starts on a wait worked out from your glucose, and you can still choose a fixed time. The wait in minutes is your glucose in mmol/L × 1.8 (mg/dL ÷ 10), using the level expected in 15 minutes if the current trend continues. Falling glucose shortens the wait and rising glucose lengthens it, up to \(GlucoseMealTimeWait.longestWait) minutes. If glucose is below \(GlucoseMealTimeWait.lowLimit.formatted(for: state.units)) \(state.units.rawValue), or expected to be within 15 minutes, it starts on Eat now, which sets no reminder. Without a reading from the last 12 minutes, it starts on 15 minutes."
+                                    "Auto Time Based on Glucose adds a wait worked out from your glucose to the menu and starts on it. You can still choose a fixed time. The wait in minutes is your glucose in mmol/L × 1.8 (mg/dL ÷ 10), using the level expected in 15 minutes if the current trend continues. Falling glucose shortens the wait and rising glucose lengthens it, up to \(GlucoseMealTimeWait.longestWait) minutes. If glucose is below \(GlucoseMealTimeWait.lowLimit.formatted(for: state.units)) \(state.units.rawValue), or expected to be within 15 minutes, it starts on Eat now, which sets no reminder. Without a reading from the last 12 minutes, it starts on 15 minutes."
                                 )
                                 Text(
                                     "Choose Off to skip the reminder for a meal. It only runs for a pump bolus entered with carbs, not for carbs alone, a correction bolus, external insulin or carbs dated more than 5 minutes earlier. Once the bolus has finished delivering, an alarm counts down until it is time to eat."
@@ -212,11 +212,7 @@ extension BolusCalculatorConfig {
                     }
 
                     if state.mealTimeReminderEnabled {
-                        Picker("Reminder Timing", selection: $state.mealTimeReminderTiming) {
-                            ForEach(MealTimeReminderTiming.allCases) { timing in
-                                Text(timing.displayName).tag(timing)
-                            }
-                        }
+                        Toggle("Auto Time Based on Glucose", isOn: $state.mealTimeReminderFromGlucose)
                     }
                 } header: {
                     Text("Meal-Time Reminder")

@@ -101,8 +101,8 @@ extension Treatments {
         }
 
         var mealTimeReminderChoice: MealTimeReminderChoice = .off
-        private var mealTimeReminderTiming: MealTimeReminderTiming = .fixed
-        /// Nil with fixed times, or without a recent reading.
+        private var mealTimeReminderFromGlucose: Bool = false
+        /// Nil with `mealTimeReminderFromGlucose` off, or without a recent reading.
         private(set) var glucoseMealTimeWait: GlucoseMealTimeWait?
 
         /// 0 when no reminder is due for this treatment.
@@ -121,7 +121,7 @@ extension Treatments {
 
         /// The reminder lengths offered, in minutes.
         static let mealTimeReminderChoices = Array(stride(from: 5, through: 30, by: 5))
-        /// With fixed times, the reminder is on at this length each time the calculator opens.
+        /// Without a wait from glucose, the reminder is on at this length each time the calculator opens.
         static let defaultMealTimeReminderMinutes = 15
         /// Carbs dated further back than this before the sheet opened were eaten already.
         private static let reminderBackdateTolerance: TimeInterval = 5 * 60
@@ -402,9 +402,9 @@ extension Treatments {
             sweetMeals = settings.settings.sweetMeals
             sweetMealFactor = settings.settings.sweetMealFactor
             mealTimeReminderEnabled = settings.settings.mealTimeReminderEnabled
-            mealTimeReminderTiming = settings.settings.mealTimeReminderTiming
+            mealTimeReminderFromGlucose = settings.settings.mealTimeReminderFromGlucose
             if mealTimeReminderEnabled {
-                mealTimeReminderChoice = mealTimeReminderTiming == .glucose
+                mealTimeReminderChoice = mealTimeReminderFromGlucose
                     ? .glucose
                     : .fixed(Self.defaultMealTimeReminderMinutes)
             }
@@ -947,7 +947,7 @@ extension Treatments.StateModel {
     }
 
     @MainActor func updateGlucoseMealTimeWait() {
-        guard mealTimeReminderEnabled, mealTimeReminderTiming == .glucose else { return }
+        guard mealTimeReminderEnabled, mealTimeReminderFromGlucose else { return }
         let now = Date()
         let readings = glucoseFromPersistence.prefix { ($0.date ?? .distantPast) > now.addingTimeInterval(-20 * 60) }
             .compactMap { reading in
